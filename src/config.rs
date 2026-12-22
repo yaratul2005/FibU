@@ -5,6 +5,8 @@ pub struct Config {
     pub model_path: Option<String>,
     pub memory_path: String,
     pub self_path: String,
+    pub rules_path: String,
+    pub data_path: String,
 }
 
 impl Config {
@@ -12,6 +14,8 @@ impl Config {
         let model_path = model_arg.or_else(|| env::var("FIBU_MODEL").ok());
         let memory_path = env::var("FIBU_MEMORY").unwrap_or_else(|_| "fibu-memory.txt".to_string());
         let self_path = env::var("FIBU_SELF").unwrap_or_else(|_| "fibu-self.txt".to_string());
-        Self { model_path, memory_path, self_path }
+        let rules_path = env::var("FIBU_RULES").unwrap_or_else(|_| "fibu-rules.txt".to_string());
+        let data_path = env::var("FIBU_DATA").unwrap_or_else(|_| "fibu-data.txt".to_string());
+        Self { model_path, memory_path, self_path, rules_path, data_path }
     }
 }

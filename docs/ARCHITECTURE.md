@@ -6,18 +6,29 @@ One standalone binary that runs a local LLM, remembers across sessions, and can 
 
 ## Layers
 
-1. **Binary / CLI** (`src/main.rs`) — `info`, `self`, `ask`, `chat`, `run`, `memory`, `forget`.
-2. **Self-state** (`src/self_state.rs`) — identity, binary path (`current_exe`), session count, total turns. Persisted as key=value in `fibu-self.txt`.
-3. **Memory** (`src/memory.rs`) — persistent facts, one per line in `fibu-memory.txt`. `remember <fact>` in chat or `ask` stores a fact.
-4. **Model backend** (`src/model.rs`) — `check_gguf` validates the `GGUF` magic and version; `generate` is the bootstrap engine until tensor inference lands.
-5. **Config** (`src/config.rs`) — `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF` env vars plus `--model`.
+1. **Binary / CLI** (`src/main.rs`) — `self`, `ask`, `chat`, `run`, `decide`, `teach`, `rules`, `data`, `memory`.
+2. **Self-state** (`src/self_state.rs`) — identity, binary path (`current_exe`), session count, total turns. Persisted in `fibu-self.txt`.
+3. **Memory** (`src/memory.rs`) — persistent facts, one per line in `fibu-memory.txt`.
+4. **Self-learning rules** (`src/learn.rs`) — explicit rules `id|trigger|response|weight|hits` in `fibu-rules.txt`. Taught rules start at weight 1.0; a prompt observed 3 times auto-promotes its last response into a rule (weight 0.8). Every rule hit reinforces the weight (+0.05, cap 5.0).
+5. **Data cloud** (`src/data.rs`) — local-first unified store: memory facts, rule responses, and added documents become searchable chunks `id|source|tags|text` in `fibu-data.txt`, ranked by word overlap. `FIBU_CLOUD_URL` marks where remote sync plugs in; offline is the default.
+6. **Decision algorithm** (`src/decision.rs`) — explainable action selection. Candidates (Clarify, UseMemory, UseRule, UseData, Bootstrap) are scored per prompt and the max wins; `fibu decide <prompt>` prints the full scoring trace.
+7. **Model backend** (`src/model.rs`) — `check_gguf` validates the `GGUF` magic and version; `generate` is the bootstrap engine until tensor inference lands.
+
+## How a prompt flows
+
+```
+prompt → remember? → store fact + data chunk
+       → decision::decide (rule / data / memory / bootstrap scores)
+       → answer from the winning source
+       → rule hit? reinforce weight · new prompt? observe for auto-learning
+```
 
 ## Honesty rule
 
-The bootstrap engine labels its output as such. It proves the standalone binary, memory, and introspection loop end to end; it does not fake weight-based generation.
+The bootstrap engine labels its output as such. Learned rules and data chunks are real, inspectable behaviour; weight-based GGUF generation is not faked.
 
 ## Next milestones
 
 - Wire GGUF inference behind the validated header check.
-- Streaming output and context window management.
-- Goals and tool use in the self-state layer.
+- Remote sync transport for the data cloud behind `FIBU_CLOUD_URL`.
+- Streaming output, context window management, goals and tool use.

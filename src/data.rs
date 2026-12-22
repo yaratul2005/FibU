@@ -1,0 +1,129 @@
+﻿//! Data cloud — FibU's local-first knowledge store.
+//!
+//! "Cloud" here means one unified data layer above memory: every fact,
+//! taught rule response, and added document becomes a searchable chunk on
+//! disk (`id|source|tags|text` in `fibu-data.txt`). It works fully offline;
+//! `sync_status` reports the local state and where a remote sync endpoint
+//! (FIBU_CLOUD_URL) will plug in without changing the local format.
+
+use std::fs;
+use std::path::Path;
+
+#[derive(Debug, Clone)]
+pub struct Chunk {
+    pub id: u64,
+    pub text: String,
+    pub source: String,
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug)]
+pub struct DataCloud {
+    pub chunks: Vec<Chunk>,
+    path: String,
+}
+
+fn esc(s: &str) -> String {
+    s.replace('%', "%25").replace('|', "%7C").replace(',', "%2C").replace('\n', " ")
+}
+fn unesc(s: &str) -> String {
+    s.replace("%2C", ",").replace("%7C", "|").replace("%25", "%")
+}
+
+fn words(text: &str) -> Vec<String> {
+    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 2).map(|w| w.to_string()).collect()
+}
+
+impl DataCloud {
+    pub fn load(path: &str) -> Self {
+        let mut chunks = Vec::new();
+        if Path::new(path).exists() {
+            for line in fs::read_to_string(path).unwrap_or_default().lines() {
+                let f: Vec<&str> = line.split('|').collect();
+                if f.len() == 4 {
+                    if let Ok(id) = f[0].parse() {
+                        chunks.push(Chunk {
+                            id,
+                            source: unesc(f[1]),
+                            tags: if f[2].is_empty() { Vec::new() } else { f[2].split(',').map(unesc).collect() },
+                            text: unesc(f[3]),
+                        });
+                    }
+                }
+            }
+        }
+        Self { chunks, path: path.to_string() }
+    }
+
+    fn save(&self) {
+        let body = self.chunks.iter()
+            .map(|c| format!("{}|{}|{}|{}", c.id, esc(&c.source), c.tags.iter().map(|t| esc(t)).collect::<Vec<_>>().join(","), esc(&c.text)))
+            .collect::<Vec<_>>().join("\n");
+        let _ = fs::write(&self.path, body);
+    }
+
+    /// Add a chunk; identical text from the same source is de-duplicated.
+    /// Returns the chunk id.
+    pub fn add(&mut self, text: &str, source: &str) -> u64 {
+        let text = text.trim().to_string();
+        if let Some(c) = self.chunks.iter().find(|c| c.text == text && c.source == source) {
+            return c.id;
+        }
+        let id = self.chunks.iter().map(|c| c.id).max().unwrap_or(0) + 1;
+        let tags = words(&text).into_iter().take(5).collect();
+        self.chunks.push(Chunk { id, text, source: source.to_string(), tags });
+        self.save();
+        id
+    }
+
+    /// Keyword search ranked by word overlap. Returns (chunk, score) pairs.
+    pub fn search(&self, query: &str, limit: usize) -> Vec<(&Chunk, usize)> {
+        let q = words(query);
+        let mut scored: Vec<(&Chunk, usize)> = self.chunks.iter()
+            .map(|c| {
+                let body = words(&c.text);
+                let score = q.iter().filter(|w| body.contains(w)).count();
+                (c, score)
+            })
+            .filter(|(_, s)| *s > 0)
+            .collect();
+        scored.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.id.cmp(&a.0.id)));
+        scored.truncate(limit);
+        scored
+    }
+
+    pub fn stats(&self) -> String {
+        let sources: Vec<&str> = {
+            let mut s: Vec<&str> = self.chunks.iter().map(|c| c.source.as_str()).collect();
+            s.sort_unstable();
+            s.dedup();
+            s
+        };
+        format!("{} chunks from {} source(s): {}", self.chunks.len(), sources.len(), sources.join(", "))
+    }
+
+    pub fn sync_status(&self) -> String {
+        match std::env::var("FIBU_CLOUD_URL") {
+            Ok(url) => format!("local-first: {} chunks on disk; remote sync endpoint configured ({url}) — sync transport is the next milestone", self.chunks.len()),
+            Err(_) => format!("local-first: {} chunks on disk; no FIBU_CLOUD_URL set — running fully offline, which is the default", self.chunks.len()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn add_dedupes_and_search_ranks() {
+        let p = std::env::temp_dir().join(format!("fibu-data-test-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        let mut d = DataCloud::load(p.to_str().unwrap());
+        let a = d.add("the capital of France is Paris", "test");
+        assert_eq!(a, d.add("the capital of France is Paris", "test"));
+        d.add("Rust makes standalone binaries fast", "test");
+        let hits = d.search("capital France", 3);
+        assert_eq!(hits[0].0.text, "the capital of France is Paris");
+        assert_eq!(d.chunks.len(), 2);
+    }
+}

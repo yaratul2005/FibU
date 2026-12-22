@@ -3,4 +3,7 @@
 *.bin
 fibu-memory.txt
 fibu-self.txt
+fibu-rules.txt
+fibu-rules.txt.obs
+fibu-data.txt
 .DS_Store

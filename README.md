@@ -31,6 +31,13 @@ On Windows the binary is `target\release\fibu.exe`. No external crates are neede
 
 Environment: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF` override the model and state file paths.
 
+## Core: self-learning, data cloud, decisions
+
+Three inspectable mechanisms sit between you and the engine:
+
+- **Self-learning rules** — teach FibU explicitly (`fibu teach ping => pong`) or let it learn: ask the same thing 3 times and the last answer becomes a weighted rule that answers directly next time. Every hit reinforces the rule. See them all with `fibu rules`.
+- **Data cloud** — a local-first knowledge store (`fibu data add/search/list`). Memory facts and rule answers become searchable chunks; everything works offline, and `FIBU_CLOUD_URL` marks the future sync endpoint.
+- **Decision algorithm** — each prompt is scored against rule, data, memory, and bootstrap candidates, and the best score wins. Run `fibu decide <prompt>` to see exactly why FibU would answer from that source.
 ## What "self-aware" means here
 
 Not magic — concrete, inspectable mechanisms:
