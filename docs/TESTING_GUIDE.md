@@ -1,4 +1,4 @@
-﻿# FibU Use and Testing Guide
+# FibU Use and Testing Guide
 
 How to use every part of FibU, and how to prove it works. FibU's lead
 device cannot run heavy testing, so this guide IS the project's test
@@ -132,3 +132,18 @@ contribute. Paste the full output into a Test report.
 | Errors | `fibu errors` lists sustained P-IDs, diagnose explains them |
 | Vision | `eye live` reports `motion=true`, `eye detect` counts changes |
 | Speech | `hear` voiced ms roughly equals the `talk` plan |
+
+## Step 6 - Universe, quantum, BigBang
+
+```bash
+export FIBU_UNIVERSE=/tmp/u.txt
+fibu quantum measure 256 42          # Bell state: |00> and |11> dominate; entropy 1.00 bit
+fibu universe                        # power 0%, stage Locked at first
+fibu universe calibrate              # CU-1..CU-3 report + stage from live counts
+fibu bigbang trigger --power 99      # granted = min(99%, stage cap); young minds grant less, with the reason printed
+# Grow the mind (import data, teach rules, feed galaxy, run void cycles), calibrate, trigger again:
+fibu bigbang trigger --power 99      # at Universe stage (score 75+): BIGBANG complete at 99% power
+fibu universe                        # power 99%, stage Universe
+```
+
+Unit filters: `cargo test --release quantum`, `... calibration`, `... universe`, `... bigbang`.

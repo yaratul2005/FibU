@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.5.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/version-0.6.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
   <img src="https://img.shields.io/badge/language-Rust-d9a441?style=flat-square" alt="Rust">
   <img src="https://img.shields.io/badge/base%20model-C%20%2F%20C%2B%2B-405149?style=flat-square" alt="C and C++ base model">
   <img src="https://img.shields.io/badge/license-MIT-1d6f5f?style=flat-square" alt="MIT License">
@@ -16,7 +16,7 @@
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
 
-> **Current status:** v0.5. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
+> **Current status:** v0.6. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
 
 ---
 
@@ -41,6 +41,7 @@ The full project context lives in Markdown beside this README:
 - [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) - **start here**: the complete repository map, every directory and file explained.
 - [docs/CORE_SYSTEMS.md](docs/CORE_SYSTEMS.md) - every internal core by name (Self-State, Memory, Self-Learning, Data Cloud, Decision, Validation, DNA/RNA, Galaxy, Model, Brain, Endless Void, Harness, Errors, Binary, Nebula Eye, GPU, Speech/Audio): purpose, knowledge value, use, and test for each.
 - [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) - use and test guidelines: exact commands, expected output, and the acceptance summary for community testers.
+- [docs/UNIVERSE_BIGBANG.md](docs/UNIVERSE_BIGBANG.md) - the Universe coordinator, simulated quantum process, calibration units, unlock stages, and the BigBang trigger (99% power at full unlock).
 - Deep specs: [Architecture](docs/ARCHITECTURE.md) - [Development](docs/DEVELOPMENT.md) - [Data Enrichment](docs/DATA_ENRICHMENT.md) - [DNA/RNA Model](docs/DNA_RNA_MODEL.md) - [Galaxy Model](docs/GALAXY_MODEL.md) - [Algorithms and Datapaths](docs/ALGORITHMS_AND_DATAPATHS.md) - [Nebula Eye](docs/NEBULA_EYE.md)
 
 ## Why FibU
@@ -84,7 +85,7 @@ Run the test suite:
 cargo test --release
 ```
 
-At the time of writing, the suite contains 39 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, the Endless Void hunger loop with BlackSID counters, error sustain, the vault cipher, the pure binary toolkit, the Nebula Eye vision/GPU/speech frameworks, and the full galaxy lifecycle.
+At the time of writing, the suite contains 46 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, the Endless Void hunger loop with BlackSID counters, error sustain, the vault cipher, the pure binary toolkit, the Nebula Eye vision/GPU/speech frameworks, the Universe coordinator with quantum process, calibration units, and the BigBang trigger, and the full galaxy lifecycle.
 
 Full algorithmic definitions, datapaths, and the compression spec live in [docs/ALGORITHMS_AND_DATAPATHS.md](docs/ALGORITHMS_AND_DATAPATHS.md).
 
@@ -110,6 +111,10 @@ FibU is layered so every behaviour can be inspected from the terminal.
 | Nebula Eye | `src/vision.rs` | Image algorithms, motion, blobs, PPM/PGM |
 | GPU | `src/gpu.rs` | Backend trait, kernels, wgpu dependency contract |
 | Speech/Audio | `src/speech.rs`, `src/audio.rs` | Talk plans, tone WAV, hear analysis (RMS/VAD)
+| Quantum | `src/quantum.rs` | Simulated qubit process, super functions |
+| Calibration | `src/calibration.rs` | CU-1..CU-3 self-development tuning |
+| Universe | `src/universe.rs` | Power, unlock stage, BigBang history |
+| BigBang | `src/bigbang.rs` | Whole-mind burst trigger and manifest |
 | Model | `src/model.rs` | GGUF validation and bootstrap engine |
 
 A normal prompt flows like this:
@@ -168,7 +173,10 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu binary encode/decode` | Pure binary conversion toolkit |
 | `fibu eye ...` | Nebula Eye: process, detect, live (synthetic source) |
 | `fibu gpu status/kernels` | GPU framework and WGSL kernel registry |
-| `fibu hear <wav>` / `fibu talk` | Audio analysis / speech plan + tone WAV
+| `fibu hear <wav>` / `fibu talk` | Audio analysis / speech plan + tone WAV |
+| `fibu universe [calibrate]` | Universe power and unlock stage |
+| `fibu quantum measure/rank` | Quantum simulator and super functions |
+| `fibu bigbang trigger [--power 99]` | Whole-mind burst at granted power |
 | `fibu import <file>` | Import `DATA` / `RULE` / `PLANET` lines |
 | `fibu galaxy visual` | Render the galaxy as terminal text |
 | `fibu galaxy end` | Create The End pack |
@@ -236,6 +244,7 @@ FibU/
 |   |-- GALAXY_MODEL.md
 |   |-- ALGORITHMS_AND_DATAPATHS.md
 |   |-- NEBULA_EYE.md
+|   |-- UNIVERSE_BIGBANG.md
 |   `-- assets/banner.svg
 |-- native/
 |   |-- include/galaxy.h
@@ -263,6 +272,10 @@ FibU/
     |-- gpu.rs
     |-- audio.rs
     |-- speech.rs
+    |-- quantum.rs
+    |-- calibration.rs
+    |-- universe.rs
+    |-- bigbang.rs
     `-- model.rs
 ```
 
@@ -279,6 +292,7 @@ FibU/
 - [x] Brain (auto-collect, visual, vault), Endless Void + BlackSID loops
 - [x] Smart error dictionary + error sustain
 - [x] Nebula Eye base frameworks (vision, GPU contract, speech/sound)
+- [x] Universe coordinator, quantum process, calibration, BigBang (99%)
 - [ ] GGUF tensor inference
 - [ ] Data-cloud remote sync
 - [ ] Galaxy WebGL / canvas visual front-end

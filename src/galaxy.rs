@@ -206,6 +206,9 @@ impl Galaxy {
 
     pub fn pack_path(&self) -> PathBuf { Path::new(&self.path).with_extension("end") }
 
+    /// Persist current in-memory state (used after calibration tuning).
+    pub fn persist(&self) { self.save(); }
+
     pub fn planet_count(&self) -> usize { self.systems.iter().map(|s| s.planets.len()).sum() }
 
     /// Infinity in action: accept data while alive. Stops before death

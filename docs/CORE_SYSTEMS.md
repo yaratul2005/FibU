@@ -1,4 +1,4 @@
-﻿# FibU Core Systems
+# FibU Core Systems
 
 Every internal core of FibU, named and described the same way: what it is,
 the knowledge it exists to teach or protect, how you use it, and how you
@@ -125,3 +125,10 @@ test it. Test commands assume a release build; see
 - **Use:** `fibu hear <file.wav>` · `fibu talk <text> [--out file.wav]`
 - **Test:** `cargo test --release audio` / `cargo test --release speech` (WAV roundtrip, silence, talk->hear loop)
 - **Learn:** digital audio, signal energy, and text-to-speech pipeline stages.
+
+## 18. Universe System — "How does the whole mind grow?"
+- **Code:** `src/universe.rs`, `src/quantum.rs`, `src/calibration.rs`, `src/bigbang.rs` - **State:** `fibu-universe.txt`
+- **Purpose:** The standalone coordinator over every core: power level, self-development unlock stages (Locked -> Universe), calibration units CU-1..CU-3, a simulated quantum process (state vectors, superposition, entanglement, anneal picks), and the BigBang trigger that bursts across rules, galaxy, and data at the granted power - 99% only at full unlock.
+- **Use:** `fibu universe [calibrate]` - `fibu quantum measure/rank` - `fibu bigbang trigger [--power 99]`
+- **Test:** `cargo test --release quantum`, `... calibration`, `... universe`, `... bigbang` (grant caps, Bell state, stage scoring, state persistence)
+- **Learn:** coordination, calibration, earned capability unlocks, and quantum-inspired computing - with honest simulation scope. Full spec: [UNIVERSE_BIGBANG.md](UNIVERSE_BIGBANG.md).

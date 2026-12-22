@@ -1,6 +1,8 @@
 mod audio;
+mod bigbang;
 mod binary;
 mod brain;
+mod calibration;
 mod config;
 mod data;
 mod decision;
@@ -12,9 +14,11 @@ mod harness;
 mod learn;
 mod memory;
 mod model;
+mod quantum;
 mod self_state;
 mod speech;
 mod vision;
+mod universe;
 mod validate;
 mod void;
 
@@ -39,6 +43,7 @@ struct Ctx {
     harness: Harness,
     void_state: void::VoidState,
     errors: errors::ErrorLog,
+    universe: universe::Universe,
 }
 
 impl Ctx {
@@ -60,7 +65,8 @@ impl Ctx {
             self.galaxy.blackhole.compressed.len(),
             self.harness.sources.len()
         );
-        format!("{}\n  {}", base2, brain::status_line(self.harness.sources.len(), self.void_state.cycles, &void::blacksid(self.void_state.last_blacksid), self.data.chunks.len(), self.galaxy.state.as_str()))
+        let base3 = format!("{}\n  {}", base2, brain::status_line(self.harness.sources.len(), self.void_state.cycles, &void::blacksid(self.void_state.last_blacksid), self.data.chunks.len(), self.galaxy.state.as_str()));
+        format!("{}\n  {}", base3, self.universe.status())
     }
 }
 
@@ -95,6 +101,9 @@ fn print_help() {
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
     println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
     println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
+    println!("  fibu universe [calibrate]        Universe state, power, unlock stage");
+    println!("  fibu quantum measure|rank        Quantum process simulator (super functions)");
+    println!("  fibu bigbang trigger [--power 99]  BigBang burst across the whole mind");
     println!("  fibu eye status|process|detect|live  Nebula Eye vision (PPM/PGM, kernels, motion)");
     println!("  fibu gpu status|kernels          GPU framework (wgpu dependency contract, WGSL)");
     println!("  fibu hear <file.wav>             Analyse audio (RMS, peak, voiced segments)");
@@ -313,7 +322,8 @@ fn main() {
     let harness = Harness::load(&cfg.harness_path);
     let void_state = void::VoidState::load(&cfg.void_path);
     let errors_log = errors::ErrorLog::new(&cfg.errors_path);
-    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy, harness, void_state, errors: errors_log };
+    let universe = universe::Universe::load(&cfg.universe_path);
+    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy, harness, void_state, errors: errors_log, universe };
 
     match cmd {
         "-h" | "--help" | "help" => print_help(),
@@ -568,6 +578,64 @@ fn main() {
                         Err(e) => { ctx.errors.record("audio", &e); println!("error: {e}"); }
                     }
                 }
+            }
+        }
+        "universe" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("calibrate") => {
+                    let inputs = (ctx.data.chunks.len(), ctx.learn.rules.len(), ctx.galaxy.planet_count(), ctx.mem.entries.len(), ctx.void_state.cycles, 0usize);
+                    let (stage, score, lines) = calibration::calibrate(&mut ctx.learn, &mut ctx.galaxy, inputs);
+                    ctx.universe.stage = stage;
+                    ctx.universe.calibration_cycles += 1;
+                    ctx.universe.save();
+                    ctx.galaxy.persist();
+                    for l in lines { println!("{l}"); }
+                    println!("calibration complete: score {score}, stage {} - {}", stage.as_str(), ctx.universe.status());
+                }
+                _ => println!("{}", ctx.universe.status()),
+            }
+        }
+        "quantum" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("measure") => {
+                    let shots: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(256);
+                    let seed: u64 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(42);
+                    let mut reg = quantum::Register::new(2);
+                    reg.hadamard(0);
+                    reg.cnot(0, 1);
+                    println!("quantum register: 2 qubits, Bell state after H+CNOT; entropy {:.2} bits", reg.entropy_bits());
+                    for (state, count) in reg.measure(shots, seed) {
+                        println!("  |{:02b}> x{count}", state);
+                    }
+                    println!("(deterministic classical simulation of qubit math - not quantum hardware)");
+                }
+                Some("rank") => {
+                    let text = args[3..].join(" ");
+                    let n = text.split_whitespace().count().max(1);
+                    let seed = quantum::seed_from_text(&text);
+                    let ranked = quantum::superposition_rank(n, 512, seed);
+                    println!("superposition rank over {n} candidate(s) (seed {seed:016x}):");
+                    for (i, f) in ranked { println!("  candidate #{i}: frequency {f:.3}"); }
+                }
+                _ => println!("quantum process: state-vector simulator (Hadamard, CNOT, measurement, entropy) - usage: fibu quantum measure [shots] [seed] | rank <text...>"),
+            }
+        }
+        "bigbang" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("trigger") => {
+                    let mut requested: f64 = 0.99;
+                    let mut i = 3;
+                    while i < args.len() {
+                        if args[i] == "--power" { if let Some(v) = args.get(i + 1) { requested = v.parse::<f64>().map(|p| if p > 1.0 { p / 100.0 } else { p }).unwrap_or(0.99); } i += 2; }
+                        else { i += 1; }
+                    }
+                    let inputs = (ctx.data.chunks.len(), ctx.learn.rules.len(), ctx.galaxy.planet_count(), ctx.mem.entries.len(), ctx.void_state.cycles, 0usize);
+                    println!("BIGBANG TRIGGER - bursting at requested {:.0}% power", requested * 100.0);
+                    let report = bigbang::trigger(&mut ctx.universe, &mut ctx.learn, &ctx.data, &mut ctx.galaxy, inputs, requested);
+                    for l in &report.lines { println!("  {l}"); }
+                    println!("{}", ctx.universe.status());
+                }
+                _ => println!("usage: fibu bigbang trigger [--power 99] - connect and burst the Universe (granted by unlock stage)"),
             }
         }
         "validate" => {
