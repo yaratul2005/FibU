@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.2.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/version-0.3.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
   <img src="https://img.shields.io/badge/language-Rust-d9a441?style=flat-square" alt="Rust">
   <img src="https://img.shields.io/badge/base%20model-C%20%2F%20C%2B%2B-405149?style=flat-square" alt="C and C++ base model">
   <img src="https://img.shields.io/badge/license-MIT-1d6f5f?style=flat-square" alt="MIT License">
@@ -16,7 +16,7 @@
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
 
-> **Current status:** v0.2. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
+> **Current status:** v0.3. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
 
 ---
 
@@ -73,7 +73,7 @@ Run the test suite:
 cargo test --release
 ```
 
-At the time of writing, the suite contains 17 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, and the full galaxy lifecycle.
+At the time of writing, the suite contains 22 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, and the full galaxy lifecycle.
 
 ## Core Systems
 
@@ -87,6 +87,8 @@ FibU is layered so every behaviour can be inspected from the terminal.
 | Data cloud | `src/data.rs` | Searchable local-first chunk store |
 | Decisions | `src/decision.rs` | Explainable action scoring |
 | Validation | `src/validate.rs` | Accept / deny contributor data |
+| DNA / RNA | `src/dna.rs` | Genes, fingerprints, RNA match, anti-duplication |
+| Harness | `src/harness.rs` | Internet data intake registry and staging |
 | Galaxy | `src/galaxy.rs` | Solar systems, black hole, lifecycle, The End |
 | Model | `src/model.rs` | GGUF validation and bootstrap engine |
 
@@ -136,6 +138,9 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu data add <text...>` | Add a validated data chunk |
 | `fibu data search <words...>` | Search the data cloud |
 | `fibu validate <text...>` | Ask if data would be accepted |
+| `fibu dna <text...>` | Show DNA genes, fingerprint, RNA strand |
+| `fibu match <A> => <B>` | RNA match score and duplicate verdict |
+| `fibu harness ...` | Register and run internet data sources |
 | `fibu import <file>` | Import `DATA` / `RULE` / `PLANET` lines |
 | `fibu galaxy visual` | Render the galaxy as terminal text |
 | `fibu galaxy end` | Create The End pack |
@@ -143,7 +148,7 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu memory` / `fibu forget` | Inspect or clear persistent memory |
 | `fibu run --model <file.gguf>` | Validate a GGUF file, then chat |
 
-Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RULES`, `FIBU_DATA`, `FIBU_GALAXY`, and `FIBU_CLOUD_URL`.
+Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RULES`, `FIBU_DATA`, `FIBU_GALAXY`, `FIBU_HARNESS`, and `FIBU_CLOUD_URL`.
 
 ## Data Enrichment
 
@@ -190,6 +195,7 @@ FibU/
 |   `-- example.txt
 |-- docs/
 |   |-- ARCHITECTURE.md
+|   |-- DNA_RNA_MODEL.md
 |   |-- DEVELOPMENT.md
 |   |-- DATA_ENRICHMENT.md
 |   |-- GALAXY_MODEL.md
@@ -209,6 +215,8 @@ FibU/
     |-- data.rs
     |-- decision.rs
     |-- validate.rs
+    |-- dna.rs
+    |-- harness.rs
     |-- galaxy.rs
     `-- model.rs
 ```
@@ -222,6 +230,7 @@ FibU/
 - [x] Validation engine for contributor data
 - [x] Galaxy Model with black-hole compression and The End pack
 - [x] C/C++ base code model
+- [x] DNA/RNA enrichment, hashing, anti-duplication, internet data harness
 - [ ] GGUF tensor inference
 - [ ] Data-cloud remote sync
 - [ ] Galaxy WebGL / canvas visual front-end

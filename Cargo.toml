@@ -1,6 +1,6 @@
 ﻿[package]
 name = "fibu"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "FibU - standalone, self-aware LLM binary. One executable, local-first inference, persistent memory and introspection."
 license = "MIT"

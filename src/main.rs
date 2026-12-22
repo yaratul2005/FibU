@@ -1,7 +1,9 @@
-﻿mod config;
+mod config;
 mod data;
 mod decision;
+mod dna;
 mod galaxy;
+mod harness;
 mod learn;
 mod memory;
 mod model;
@@ -12,6 +14,7 @@ use config::Config;
 use data::DataCloud;
 use decision::Action;
 use galaxy::Galaxy;
+use harness::Harness;
 use learn::RuleEngine;
 use memory::Memory;
 use self_state::SelfState;
@@ -25,6 +28,7 @@ struct Ctx {
     learn: RuleEngine,
     data: DataCloud,
     galaxy: Galaxy,
+    harness: Harness,
 }
 
 impl Ctx {
@@ -36,14 +40,15 @@ impl Ctx {
             self.data.stats()
         );
         format!(
-            "{}\n  galaxy : [{}] {} systems, {} planets, black hole {} chunks ({} -> {} bytes)",
+            "{}\n  galaxy : [{}] {} systems, {} planets, black hole {} chunks ({} -> {} bytes)\n  harness: {} source(s) registered",
             base,
             self.galaxy.state.as_str(),
             self.galaxy.systems.len(),
             self.galaxy.planet_count(),
             self.galaxy.blackhole.absorbed_chunks,
             self.galaxy.blackhole.original_bytes,
-            self.galaxy.blackhole.compressed.len()
+            self.galaxy.blackhole.compressed.len(),
+            self.harness.sources.len()
         )
     }
 }
@@ -130,6 +135,35 @@ fn handle_prompt(ctx: &mut Ctx, prompt: &str) -> String {
     }
 }
 
+/// Shared enrichment pipeline: parse -> validate -> DNA anti-duplication
+/// -> store. Used by `fibu import` and the harness. Prints per-line
+/// denials; returns (accepted, denied, duplicates_refused).
+fn import_lines(ctx: &mut Ctx, body: &str) -> (u32, u32, u32) {
+    let (mut ok, mut bad, mut dup) = (0u32, 0u32, 0u32);
+    for (n, line) in body.lines().enumerate() {
+        let raw = line.trim_start_matches('\u{FEFF}').trim();
+        if raw.is_empty() || raw.starts_with('#') { continue; }
+        let Some(c) = validate::parse_contribution(line) else { bad += 1; println!("line {}: DENIED (unrecognized format - expected DATA|source|text, RULE|trigger|response, or PLANET|text)", n + 1); continue };
+        let verdict = match &c {
+            validate::Contribution::Data { text, .. } => validate::validate_text(text),
+            validate::Contribution::Rule { trigger, response } => validate::validate_rule(trigger, response),
+            validate::Contribution::Planet { text } => validate::validate_text(text),
+        };
+        if !verdict.is_accept() { bad += 1; println!("line {}: {}", n + 1, verdict.describe()); continue; }
+        match c {
+            validate::Contribution::Data { source, text } => match ctx.data.add_checked(&text, &source) {
+                data::AddOutcome::Added(_) => ok += 1,
+                data::AddOutcome::Duplicate(id) => { dup += 1; println!("line {}: DENIED (anti-duplication: exact DNA duplicate of chunk #{id})", n + 1); }
+                data::AddOutcome::NearDuplicate(id, s) => { dup += 1; println!("line {}: DENIED (anti-duplication: RNA match {s:.2} with chunk #{id})", n + 1); }
+            },
+            validate::Contribution::Rule { trigger, response } => { ctx.learn.teach(&trigger, &response); ctx.data.add(&response, "rule"); ok += 1; }
+            validate::Contribution::Planet { text } => {
+                if let Err(e) = ctx.galaxy.extend(&text) { bad += 1; println!("line {}: DENIED ({e})", n + 1); } else { ok += 1; }
+            }
+        }
+    }
+    (ok, bad, dup)
+}
 fn teach_from_text(ctx: &mut Ctx, text: &str) -> String {
     let mut parts = text.splitn(2, "=>");
     let (trigger, response) = (parts.next().unwrap_or("").trim(), parts.next().unwrap_or("").trim());
@@ -148,7 +182,7 @@ fn teach_from_text(ctx: &mut Ctx, text: &str) -> String {
 fn list_rules(ctx: &Ctx) -> String {
     if ctx.learn.rules.is_empty() { return "no rules yet — teach one: fibu teach ping => pong".to_string(); }
     ctx.learn.rules.iter()
-        .map(|r| format!("#{:<3} weight={:<5.2} hits={:<3} \"{}\" → \"{}\"", r.id, r.weight, r.hits, r.trigger, r.response))
+        .map(|r| format!("#{:<3} hash={} weight={:<5.2} hits={:<3} \"{}\" → \"{}\"", r.id, &learn::trigger_hash(&r.trigger)[..8], r.weight, r.hits, r.trigger, r.response))
         .collect::<Vec<_>>().join("\n")
 }
 
@@ -220,7 +254,8 @@ fn main() {
     let learn = RuleEngine::load(&cfg.rules_path);
     let data = DataCloud::load(&cfg.data_path);
     let galaxy = Galaxy::load(&cfg.galaxy_path);
-    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy };
+    let harness = Harness::load(&cfg.harness_path);
+    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy, harness };
 
     match cmd {
         "-h" | "--help" | "help" => print_help(),
@@ -252,7 +287,11 @@ fn main() {
                     if text.trim().is_empty() { println!("usage: fibu data add <text...>"); }
                     else {
                         match validate::validate_text(&text) {
-                            validate::Verdict::Accept => { let id = ctx.data.add(&text, "user"); println!("ACCEPTED — added chunk #{id} to the data cloud"); }
+                            validate::Verdict::Accept => match ctx.data.add_checked(&text, "user") {
+                                data::AddOutcome::Added(id) => println!("ACCEPTED — added chunk #{id} to the data cloud"),
+                                data::AddOutcome::Duplicate(id) => println!("DENIED (anti-duplication: exact DNA duplicate of chunk #{id})"),
+                                data::AddOutcome::NearDuplicate(id, s) => println!("DENIED (anti-duplication: RNA match {s:.2} with chunk #{id})"),
+                            },
                             v => println!("{}", v.describe()),
                         }
                     }
@@ -272,7 +311,59 @@ fn main() {
                 _ => println!("usage: fibu data add|search|list|stats|sync"),
             }
         }
-        "validate" => {
+        "dna" => {
+            let text = args[2..].join(" ");
+            if text.trim().is_empty() { println!("usage: fibu dna <text...>"); }
+            else {
+                let d = dna::Dna::of(&text);
+                let rna: Vec<String> = dna::rna_of(&d).iter().map(|g| format!("{g:04x}")).collect();
+                println!("DNA fingerprint: {}\n  genes: {}\n  rna  : {}", d.fingerprint, d.short(), rna.join("-"));
+            }
+        }
+        "match" => {
+            let text = args[2..].join(" ");
+            let mut parts = text.splitn(2, "=>");
+            let (a, b) = (parts.next().unwrap_or("").trim(), parts.next().unwrap_or("").trim());
+            if a.is_empty() || b.is_empty() { println!("usage: fibu match <text A> => <text B>"); }
+            else {
+                let (da, db) = (dna::Dna::of(a), dna::Dna::of(b));
+                let score = dna::rna_match(&da, &db);
+                let verdict = if dna::is_exact_duplicate(&da, &db) { "EXACT DUPLICATE" } else if score >= dna::NEAR_DUPLICATE_THRESHOLD { "NEAR-DUPLICATE" } else if score >= dna::SYSTEM_MATCH_THRESHOLD { "SAME SOLAR SYSTEM" } else if score > 0.0 { "RELATED" } else { "UNRELATED" };
+                println!("RNA match {score:.2} — {verdict}");
+            }
+        }
+        "harness" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("add-file") => {
+                    let p = args[3..].join(" ");
+                    if p.trim().is_empty() { println!("usage: fibu harness add-file <path>"); }
+                    else if ctx.harness.register(harness::SourceKind::File, &p) { println!("harness: file source registered — {p}"); }
+                    else { println!("harness: source already registered"); }
+                }
+                Some("add-url") => {
+                    let u = args[3..].join(" ");
+                    if u.trim().is_empty() { println!("usage: fibu harness add-url <url>"); }
+                    else if ctx.harness.register(harness::SourceKind::Url, &u) { println!("harness: URL source registered with provenance — {u} (network fetch is a future milestone; save content as a file to enrich now)"); }
+                    else { println!("harness: source already registered"); }
+                }
+                Some("list") | None => println!("{}", ctx.harness.list()),
+                Some("run") => {
+                    let pending: Vec<String> = ctx.harness.sources.iter().filter(|s| s.kind == harness::SourceKind::File && s.state != "processed").map(|s| s.locator.clone()).collect();
+                    if pending.is_empty() { println!("harness: no pending file sources (URL sources await the fetch milestone)"); }
+                    for p in pending {
+                        match std::fs::read_to_string(&p) {
+                            Ok(body) => {
+                                let (ok, bad, dup) = import_lines(&mut ctx, &body);
+                                println!("harness [{p}]: {ok} accepted, {bad} denied, {dup} duplicates refused");
+                                ctx.harness.mark_processed(&p);
+                            }
+                            Err(e) => println!("harness [{p}]: error: {e}"),
+                        }
+                    }
+                }
+                _ => println!("usage: fibu harness add-file|add-url|list|run"),
+            }
+        }        "validate" => {
             let text = args[2..].join(" ");
             if text.trim().is_empty() { println!("usage: fibu validate <text...>"); } else { println!("{}", validate::validate_text(&text).describe()); }
         }
@@ -280,25 +371,8 @@ fn main() {
             let path = args.get(2).cloned().unwrap_or_default();
             match std::fs::read_to_string(&path) {
                 Ok(body) => {
-                    let (mut ok, mut bad) = (0u32, 0u32);
-                    for (n, line) in body.lines().enumerate() {
-                        let Some(c) = validate::parse_contribution(line) else { continue };
-                        let verdict = match &c {
-                            validate::Contribution::Data { text, .. } => validate::validate_text(text),
-                            validate::Contribution::Rule { trigger, response } => validate::validate_rule(trigger, response),
-                            validate::Contribution::Planet { text } => validate::validate_text(text),
-                        };
-                        if !verdict.is_accept() { bad += 1; println!("line {}: {}", n + 1, verdict.describe()); continue; }
-                        match c {
-                            validate::Contribution::Data { source, text } => { ctx.data.add(&text, &source); }
-                            validate::Contribution::Rule { trigger, response } => { ctx.learn.teach(&trigger, &response); ctx.data.add(&response, "rule"); }
-                            validate::Contribution::Planet { text } => {
-                                if let Err(e) = ctx.galaxy.extend(&text) { bad += 1; println!("line {}: DENIED ({e})", n + 1); continue; }
-                            }
-                        }
-                        ok += 1;
-                    }
-                    println!("import complete: {ok} accepted, {bad} denied");
+                    let (ok, bad, dup) = import_lines(&mut ctx, &body);
+                    println!("import complete: {ok} accepted, {bad} denied, {dup} duplicates refused");
                 }
                 Err(e) => { eprintln!("error: cannot read {path}: {e}"); std::process::exit(2); }
             }

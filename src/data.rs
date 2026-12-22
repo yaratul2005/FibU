@@ -23,6 +23,14 @@ pub struct DataCloud {
     path: String,
 }
 
+/// Outcome of DataCloud::add_checked (DNA anti-duplication).
+#[derive(Debug, Clone, PartialEq)]
+pub enum AddOutcome {
+    Added(u64),
+    Duplicate(u64),
+    NearDuplicate(u64, f64),
+}
+
 fn esc(s: &str) -> String {
     s.replace('%', "%25").replace('|', "%7C").replace(',', "%2C").replace('\n', " ")
 }
@@ -62,18 +70,39 @@ impl DataCloud {
         let _ = fs::write(&self.path, body);
     }
 
-    /// Add a chunk; identical text from the same source is de-duplicated.
+    /// RNA anti-duplication result for add_checked.
     /// Returns the chunk id.
     pub fn add(&mut self, text: &str, source: &str) -> u64 {
+        match self.add_checked(text, source) {
+            AddOutcome::Added(id) | AddOutcome::Duplicate(id) | AddOutcome::NearDuplicate(id, _) => id,
+        }
+    }
+
+    /// DNA anti-duplication: an exact DNA fingerprint is a duplicate, and
+    /// an RNA match >= NEAR_DUPLICATE_THRESHOLD is a near-duplicate.
+    /// Duplicates are never stored twice; the original chunk id is cited.
+    pub fn add_checked(&mut self, text: &str, source: &str) -> AddOutcome {
         let text = text.trim().to_string();
-        if let Some(c) = self.chunks.iter().find(|c| c.text == text && c.source == source) {
-            return c.id;
+        let dna = crate::dna::Dna::of(&text);
+        let mut near: Option<(u64, f64)> = None;
+        for c in &self.chunks {
+            let other = crate::dna::Dna::of(&c.text);
+            if crate::dna::is_exact_duplicate(&dna, &other) {
+                return AddOutcome::Duplicate(c.id);
+            }
+            let m = crate::dna::rna_match(&dna, &other);
+            if crate::dna::is_near_duplicate(&dna, &other) && near.map(|(_, s)| m > s).unwrap_or(true) {
+                near = Some((c.id, m));
+            }
+        }
+        if let Some((id, score)) = near {
+            return AddOutcome::NearDuplicate(id, score);
         }
         let id = self.chunks.iter().map(|c| c.id).max().unwrap_or(0) + 1;
         let tags = words(&text).into_iter().take(5).collect();
         self.chunks.push(Chunk { id, text, source: source.to_string(), tags });
         self.save();
-        id
+        AddOutcome::Added(id)
     }
 
     /// Keyword search ranked by word overlap. Returns (chunk, score) pairs.

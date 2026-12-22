@@ -8,6 +8,7 @@ pub struct Config {
     pub rules_path: String,
     pub data_path: String,
     pub galaxy_path: String,
+    pub harness_path: String,
 }
 
 impl Config {
@@ -18,6 +19,7 @@ impl Config {
         let rules_path = env::var("FIBU_RULES").unwrap_or_else(|_| "fibu-rules.txt".to_string());
         let data_path = env::var("FIBU_DATA").unwrap_or_else(|_| "fibu-data.txt".to_string());
         let galaxy_path = env::var("FIBU_GALAXY").unwrap_or_else(|_| "fibu-galaxy.txt".to_string());
-        Self { model_path, memory_path, self_path, rules_path, data_path, galaxy_path }
+        let harness_path = env::var("FIBU_HARNESS").unwrap_or_else(|_| "fibu-harness.txt".to_string());
+        Self { model_path, memory_path, self_path, rules_path, data_path, galaxy_path, harness_path }
     }
 }

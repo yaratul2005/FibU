@@ -221,14 +221,30 @@ impl Galaxy {
         if let crate::validate::Verdict::Deny(reasons) = crate::validate::validate_text(text) {
             return Err(reasons.join("; "));
         }
-        let star = words(text).into_iter().next().unwrap_or_else(|| "core".to_string());
-        let idx = match self.systems.iter().position(|s| s.star == star) {
-            Some(i) => i,
-            None => { self.systems.push(SolarSystem { star: star.clone(), planets: Vec::new() }); self.systems.len() - 1 }
+        // Solar-system rules (docs/DNA_RNA_MODEL.md):
+        //   S1 assign to the system with the best RNA match >= threshold
+        //   S2 otherwise found a new system, starred by the first keyword
+        //   S3 orbit distance = 1 - RNA match (closer = more relevant)
+        let dna = crate::dna::Dna::of(text);
+        let mut best: Option<(usize, f64)> = None;
+        for (i, sys) in self.systems.iter().enumerate() {
+            let planet_texts: Vec<String> = sys.planets.iter().map(|p| p.text.clone()).collect();
+            let m = crate::dna::best_system_match(&dna, &planet_texts);
+            if m >= crate::dna::SYSTEM_MATCH_THRESHOLD && best.map(|(_, s)| m > s).unwrap_or(true) {
+                best = Some((i, m));
+            }
+        }
+        let (idx, distance) = match best {
+            Some((i, m)) => (i, (1.0 - m).clamp(0.05, 0.95)),
+            None => {
+                let star = words(text).into_iter().next().unwrap_or_else(|| "core".to_string());
+                match self.systems.iter().position(|s| s.star == star) {
+                    Some(i) => (i, 0.85),
+                    None => { self.systems.push(SolarSystem { star, planets: Vec::new() }); (self.systems.len() - 1, 0.85) }
+                }
+            }
         };
-        // Distance = 1 - relevance: sharing the star word pulls a planet close.
-        let shared = words(text).iter().filter(|w| self.systems[idx].planets.iter().any(|p| p.text.to_lowercase().contains(*w))).count();
-        let distance = if shared == 0 { 0.85 } else { (0.85 - 0.15 * shared as f64).max(0.05) };
+        let star = self.systems[idx].star.clone();
         self.systems[idx].planets.push(Planet { text: text.to_string(), distance });
         self.state = LifeState::Expanding;
         self.save();

@@ -33,6 +33,12 @@ pub struct RuleEngine {
     obs_path: String,
 }
 
+/// Hash technology for the self-learning module: every trigger is
+/// indexed by its DNA fingerprint, so exact rule lookup is a hash hit.
+pub fn trigger_hash(trigger: &str) -> String {
+    crate::dna::fingerprint_of(trigger)
+}
+
 pub fn normalize(text: &str) -> String {
     text.trim().to_lowercase()
 }
@@ -125,9 +131,14 @@ impl RuleEngine {
         None
     }
 
-    /// Best rule for a prompt: exact/contains match, ranked by weight.
+    /// Best rule for a prompt: hash-exact hit first (DNA fingerprint of
+    /// the trigger), then contains match ranked by weight.
     pub fn find(&self, prompt: &str) -> Option<&Rule> {
         let p = normalize(prompt);
+        let h = trigger_hash(&p);
+        if let Some(r) = self.rules.iter().find(|r| trigger_hash(&r.trigger) == h) {
+            return Some(r);
+        }
         self.rules.iter()
             .filter(|r| p == r.trigger || p.contains(&r.trigger) || (!p.is_empty() && r.trigger.contains(&p)))
             .max_by(|a, b| a.weight.partial_cmp(&b.weight).unwrap_or(std::cmp::Ordering::Equal))

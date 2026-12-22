@@ -8,7 +8,9 @@ is identical in Rust, C, and C++.
 |---|---|
 | `include/galaxy.h` + `src/galaxy.c` | Bits 0/1, byte packing, black-hole codec, lifecycle enum (C) |
 | `include/galaxy.hpp` + `src/galaxy.cpp` | Solar systems, BlackHole, Galaxy lifecycle (C++) |
-| `examples/demo.c` | Runnable demo: bit roundtrip, codec, life states |
+| `include/dna.h` + `src/dna.c` | Genes, DNA fingerprint, RNA transcription and match (C) |
+| `include/dna.hpp` + `src/dna.cpp` | Dna class, anti-duplication, solar-system match (C++) |
+| `examples/demo.c` | Runnable demo: bit roundtrip, codec, DNA/RNA, life states |
 
 ## Build
 

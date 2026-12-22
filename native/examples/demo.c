@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "galaxy.h"
+#include "dna.h"
 
 int main(void) {
     /* Binary base: the seed of the galaxy is bits — 0 and 1. */
@@ -24,6 +25,14 @@ int main(void) {
            strlen(text), clen,
            (unsigned long long)fibu_fnv1a(comp, clen),
            strcmp(text, restored) == 0 ? "OK" : "FAIL");
+
+    /* DNA/RNA: genes, fingerprint, and the match used for anti-duplication. */
+    uint16_t ga[64], gb[64];
+    size_t na = fibu_dna_genes("the capital of France is Paris", ga, 64);
+    size_t nb = fibu_dna_genes("the capital of France is Lyon", gb, 64);
+    printf("dna: %zu genes vs %zu genes, RNA match %.2f, fingerprint %016llx\n",
+           na, nb, fibu_rna_match(ga, na, gb, nb),
+           (unsigned long long)fibu_dna_fingerprint("the capital of France is Paris"));
 
     /* Life: expansion is on while alive, stops before death, ends packed. */
     fibu_life_t life[6] = {FIBU_EMBRYO, FIBU_BIRTH, FIBU_EXPANDING,
