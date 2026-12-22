@@ -1,4 +1,4 @@
-﻿# FibU Project Structure
+# FibU Project Structure
 
 The complete map of the repository. Start here to learn where everything
 lives, then read [CORE_SYSTEMS.md](CORE_SYSTEMS.md) for what each internal
@@ -57,7 +57,11 @@ FibU/
 |   |-- GALAXY_MODEL.md        Infinity, dense solar systems, black hole, life, The End
 |   |-- ALGORITHMS_AND_DATAPATHS.md  Algorithm table, datapaths, compression spec
 |   |-- NEBULA_EYE.md          Vision, GPU dependency contract, speech/sound frameworks
-|   `-- assets/banner.svg      README banner artwork
+|   |-- assets/banner.svg      README banner (black/gold/white)
+|   |-- assets/architecture-graph.svg  Datapath concept graph
+|   |-- assets/mind-map.svg    Connected mind concept graph
+|   |-- assets/galaxy-concept.svg    Galaxy + lifecycle concept graph
+|   `-- assets/growth-graph.svg      BigBang growth/power concept graph
 |
 |-- data/
 |   `-- example.txt            Sample contributor dataset (fibu import data/example.txt)

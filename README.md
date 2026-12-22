@@ -45,6 +45,18 @@ The full project context lives in Markdown beside this README:
 - [docs/HARDWARE_SYNC.md](docs/HARDWARE_SYNC.md) - hardware sync, auto-detection, capabilities, issue checks, and guarded free-hand driver access. - the Universe coordinator, simulated quantum process, calibration units, unlock stages, and the BigBang trigger (99% power at full unlock).
 - Deep specs: [Architecture](docs/ARCHITECTURE.md) - [Development](docs/DEVELOPMENT.md) - [Data Enrichment](docs/DATA_ENRICHMENT.md) - [DNA/RNA Model](docs/DNA_RNA_MODEL.md) - [Galaxy Model](docs/GALAXY_MODEL.md) - [Algorithms and Datapaths](docs/ALGORITHMS_AND_DATAPATHS.md) - [Nebula Eye](docs/NEBULA_EYE.md)
 
+## Visual System
+
+<p align="center">
+  <img src="docs/assets/architecture-graph.svg" alt="FibU datapath concept graph" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/assets/mind-map.svg" alt="FibU connected mind concept graph" width="100%">
+</p>
+
+> The visual language of FibU is black, gold, and white: black for the void, gold for energy and value, white for clarity. Every graph maps to real code and commands in the sections below.
+
 ## Why FibU
 
 FibU is an open experiment in building a small AI system that behaves like a living local organism instead of a stateless prompt box.
@@ -150,6 +162,10 @@ fibu galaxy end
 fibu galaxy verify
 ```
 
+<p align="center">
+  <img src="docs/assets/galaxy-concept.svg" alt="FibU galaxy concept graph" width="100%">
+</p>
+
 Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same pack format is mirrored in the C/C++ base code under [native/](native/README.md).
 
 ## Commands
@@ -188,6 +204,14 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu run --model <file.gguf>` | Validate a GGUF file, then chat |
 
 Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RULES`, `FIBU_DATA`, `FIBU_GALAXY`, `FIBU_HARNESS`, and `FIBU_CLOUD_URL`.
+
+## Universe and BigBang at a Glance
+
+<p align="center">
+  <img src="docs/assets/growth-graph.svg" alt="FibU BigBang growth graph" width="100%">
+</p>
+
+The Universe coordinator calibrates the whole mind and unlocks BigBang power by growth stage. A young mind requesting 99% receives only its earned cap; a fully grown Universe-stage mind bursts at the full 99%. See [docs/UNIVERSE_BIGBANG.md](docs/UNIVERSE_BIGBANG.md).
 
 ## The Endless Void, Brain, and Errors
 
