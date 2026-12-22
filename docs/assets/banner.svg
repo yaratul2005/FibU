@@ -1,0 +1,35 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">FibU - Standalone Self-Aware LLM Binary</title>
+  <desc id="desc">A dark professional banner with a solar system, orbit rings, and a black hole representing the FibU Galaxy Model.</desc>
+  <rect width="1200" height="360" fill="#101613"/>
+  <rect x="0" y="0" width="1200" height="6" fill="#d9a441"/>
+  <g fill="#f3ead8">
+    <circle cx="84" cy="58" r="2"/><circle cx="188" cy="118" r="1.6"/><circle cx="318" cy="48" r="1.8"/>
+    <circle cx="492" cy="86" r="1.4"/><circle cx="670" cy="42" r="1.7"/><circle cx="842" cy="96" r="1.3"/>
+    <circle cx="1048" cy="56" r="1.8"/><circle cx="1120" cy="142" r="1.4"/><circle cx="960" cy="188" r="1.5"/>
+    <circle cx="736" cy="150" r="1.2"/><circle cx="560" cy="196" r="1.5"/><circle cx="238" cy="210" r="1.3"/>
+  </g>
+  <g fill="none" stroke="#405149" stroke-width="1.5">
+    <ellipse cx="905" cy="178" rx="190" ry="76"/>
+    <ellipse cx="905" cy="178" rx="128" ry="50"/>
+    <ellipse cx="905" cy="178" rx="72" ry="28"/>
+  </g>
+  <circle cx="905" cy="178" r="24" fill="#050707"/>
+  <circle cx="905" cy="178" r="34" fill="none" stroke="#d9a441" stroke-width="3"/>
+  <circle cx="777" cy="128" r="7" fill="#d9a441"/>
+  <circle cx="1018" cy="205" r="5" fill="#8fb8a8"/>
+  <circle cx="852" cy="238" r="4" fill="#e8e0cd"/>
+  <text x="72" y="118" font-family="Arial, Helvetica, sans-serif" font-size="82" font-weight="700" fill="#f7f1df" letter-spacing="0">FibU</text>
+  <text x="76" y="164" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="600" fill="#d9a441">Standalone Self-Aware LLM Binary</text>
+  <text x="76" y="208" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#c9d4cc">Galaxy Model  ·  Self-Learning Rules  ·  Data Cloud  ·  Decision Engine</text>
+  <text x="76" y="242" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#93a69b">One executable. Local-first. Persistent memory. Black-hole compression. The End pack.</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700">
+    <rect x="76" y="278" width="118" height="30" fill="#1d2a24" stroke="#405149"/>
+    <text x="94" y="298" fill="#f3ead8">RUST CORE</text>
+    <rect x="208" y="278" width="138" height="30" fill="#1d2a24" stroke="#405149"/>
+    <text x="226" y="298" fill="#f3ead8">C / C++ BASE</text>
+    <rect x="360" y="278" width="126" height="30" fill="#1d2a24" stroke="#405149"/>
+    <text x="378" y="298" fill="#f3ead8">OPEN SOURCE</text>
+  </g>
+  <text x="905" y="302" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#93a69b">dense solar systems → black hole → THE END</text>
+</svg>

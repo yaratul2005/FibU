@@ -1,10 +1,51 @@
-﻿# FibU
+﻿<p align="center">
+  <img src="docs/assets/banner.svg" alt="FibU — Standalone Self-Aware LLM Binary" width="100%">
+</p>
 
-**FibU is a standalone, self-aware LLM binary.** One executable. No server, no account, no required network. It runs locally, remembers across sessions, and can inspect its own state.
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.2.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/language-Rust-d9a441?style=flat-square" alt="Rust">
+  <img src="https://img.shields.io/badge/base%20model-C%20%2F%20C%2B%2B-405149?style=flat-square" alt="C and C++ base model">
+  <img src="https://img.shields.io/badge/license-MIT-1d6f5f?style=flat-square" alt="MIT License">
+  <img src="https://img.shields.io/badge/status-open%20source-d9a441?style=flat-square" alt="Open Source">
+</p>
 
-> Status: v0.2 — core, Galaxy Model, and validation engine. The standalone binary, persistent memory, and self-introspection loop work end to end today. GGUF tensor inference is the next milestone — the loader already validates GGUF files, and the bootstrap engine is deliberately honest that weights did not produce its text yet.
+# FibU
 
-## Quick start
+**FibU is a standalone, self-aware LLM binary.** One executable. No server. No account. No required network. It runs locally, remembers across sessions, learns explicit rules, stores knowledge in a local data cloud, organizes data as a living galaxy, and can inspect its own state.
+
+> **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
+
+> **Current status:** v0.2. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
+
+---
+
+## Contents
+
+- [Why FibU](#why-fibu)
+- [Quick Start](#quick-start)
+- [Core Systems](#core-systems)
+- [Galaxy Model](#galaxy-model)
+- [Commands](#commands)
+- [Data Enrichment](#data-enrichment)
+- [Development](#development)
+- [Project Structure](#project-structure)
+- [Roadmap](#roadmap)
+- [Author](#author)
+- [License](#license)
+
+## Why FibU
+
+FibU is an open experiment in building a small AI system that behaves like a living local organism instead of a stateless prompt box.
+
+- **Standalone by design** — the bootstrap build uses only the Rust standard library, so it compiles offline and produces one binary.
+- **Self-aware in concrete terms** — FibU knows its binary path, version, session count, turn count, memory, rules, data, and galaxy state.
+- **Self-learning rules** — teach it directly, or let repeated prompts promote answers into weighted rules.
+- **Explainable decisions** — `fibu decide` prints the score trace behind rule, data, memory, or bootstrap answers.
+- **Validation before storage** — contributor data is accepted or denied by rules R1–R6, with reasons.
+- **Galaxy memory model** — data becomes dense solar systems, then black-hole compression, then a final immutable **The End** pack.
+
+## Quick Start
 
 ```bash
 git clone https://github.com/yaratul2005/FibU.git
@@ -13,53 +54,187 @@ cargo build --release
 
 ./target/release/fibu self
 ./target/release/fibu ask "who are you"
-./target/release/fibu ask "remember my name is Ratul"
+./target/release/fibu ask "remember my project is FibU"
 ./target/release/fibu chat
 ```
 
-On Windows the binary is `target\release\fibu.exe`. No external crates are needed — the bootstrap build compiles offline with only the Rust standard library, so the binary stays truly standalone.
+On Windows, the binary is `target\release\fibu.exe`.
 
-## Commands
+Windows without Visual C++ Build Tools:
 
-| Command | What it does |
-|---|---|
-| `fibu` / `fibu self` | Introspection: binary path, session, turns, memory, model |
-| `fibu ask <prompt...>` | One-shot response |
-| `fibu chat` | Interactive REPL (`/self`, `/memory`, `/forget`, `/exit`) |
-| `fibu run --model <file.gguf>` | Validate a GGUF model, then chat |
-| `fibu memory` / `fibu forget` | List or clear persistent memory |
+```bash
+rustup toolchain install stable-x86_64-pc-windows-gnu
+cargo +stable-x86_64-pc-windows-gnu build --release
+```
 
-Environment: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF` override the model and state file paths.
+Run the test suite:
 
-## Core: self-learning, data cloud, decisions
+```bash
+cargo test --release
+```
 
-Three inspectable mechanisms sit between you and the engine:
+At the time of writing, the suite contains 17 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, and the full galaxy lifecycle.
 
-- **Self-learning rules** — teach FibU explicitly (`fibu teach ping => pong`) or let it learn: ask the same thing 3 times and the last answer becomes a weighted rule that answers directly next time. Every hit reinforces the rule. See them all with `fibu rules`.
-- **Data cloud** — a local-first knowledge store (`fibu data add/search/list`). Memory facts and rule answers become searchable chunks; everything works offline, and `FIBU_CLOUD_URL` marks the future sync endpoint.
-- **Decision algorithm** — each prompt is scored against rule, data, memory, and bootstrap candidates, and the best score wins. Run `fibu decide <prompt>` to see exactly why FibU would answer from that source.
-## What "self-aware" means here
+## Core Systems
 
-Not magic — concrete, inspectable mechanisms:
+FibU is layered so every behaviour can be inspected from the terminal.
 
-- **Self-state** — FibU knows its name, version, binary location, session count, and total turns, persisted on disk (`src/self_state.rs`).
-- **Persistent memory** — facts survive restarts (`src/memory.rs`); say `remember <fact>` and ask `what do you remember`.
-- **Honest backend** — the GGUF check validates real model files today (`src/model.rs`); generation clearly labels bootstrap output until inference is wired in.
+| Layer | Module | Responsibility |
+|---|---|---|
+| Self-state | `src/self_state.rs` | Identity, binary path, sessions, turns |
+| Memory | `src/memory.rs` | Persistent facts across restarts |
+| Rules | `src/learn.rs` | Taught and auto-learned weighted rules |
+| Data cloud | `src/data.rs` | Searchable local-first chunk store |
+| Decisions | `src/decision.rs` | Explainable action scoring |
+| Validation | `src/validate.rs` | Accept / deny contributor data |
+| Galaxy | `src/galaxy.rs` | Solar systems, black hole, lifecycle, The End |
+| Model | `src/model.rs` | GGUF validation and bootstrap engine |
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layer design and roadmap.
+A normal prompt flows like this:
+
+```text
+prompt
+  -> remember? store fact + data chunk
+  -> validate contributor input
+  -> decision scores: rule / data / memory / bootstrap
+  -> answer from the winning source
+  -> reinforce a rule hit, or observe for future auto-learning
+```
+
+Read the full design in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Galaxy Model
 
-FibU organizes data as a living galaxy — see [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). Bits (0/1) are the base; solar systems are dense topic clusters with chunks orbiting by relevance; the black hole is the compression sink. `fibu galaxy visual` renders it, `fibu galaxy add` extends it (Infinity while alive), `fibu galaxy mature` stops expansion before death, and `fibu galaxy end` runs the massive black-hole pack that defines **The End** — one immutable archive, verified with `fibu galaxy verify`. The same model exists as C/C++ base code in [native/](native/README.md).
-## Open source — help test it, help feed it
+The Galaxy Model turns storage into a visual lifecycle. Bits `0` and `1` are the base. Data chunks become planets orbiting stars. Dense clusters are solar systems. The black hole is the compression sink. Life expands while alive, stops before death, collapses, and ends in one packed archive.
 
-FibU is built in the open, and the lead device cannot run heavy testing — **community testing is the test strategy**. If you can build FibU, you can move the project forward:
+```text
+Embryo -> Birth -> Expanding -> Mature -> Collapsing -> TheEnd
+ bits      seed     Infinity ON   stop       black hole    final pack
+```
 
-- **Developers and testers:** follow [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — build steps, the community test protocol with exact commands and expected output, the enhancement guide, and the most-wanted work (GGUF inference, data-cloud sync, galaxy WebGL front-end, native C/C++ verification).
-- **Data contributors (no code needed):** follow [docs/DATA_ENRICHMENT.md](docs/DATA_ENRICHMENT.md) — submit facts, rules, and galaxy planets in the specified format, and **FibU itself accepts or denies each item** through its validation engine (`fibu validate`, `fibu import`), always with reasons. Start from [data/example.txt](data/example.txt).
-## Contributing
+```bash
+fibu galaxy add stars shine over the ocean
+fibu galaxy visual
+fibu galaxy mature
+fibu galaxy collapse
+fibu galaxy end
+fibu galaxy verify
+```
 
-PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Help wanted most on GGUF inference, streaming output, and the goal/tool-use layer.
+Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same pack format is mirrored in the C/C++ base code under [native/](native/README.md).
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `fibu self` | Show identity, memory, rules, data, and galaxy state |
+| `fibu ask <prompt...>` | Ask one question |
+| `fibu chat` | Start the interactive REPL |
+| `fibu decide <prompt...>` | Print the decision score trace |
+| `fibu teach <trigger> => <reply>` | Teach a rule |
+| `fibu rules` | List rules with weight and hit count |
+| `fibu data add <text...>` | Add a validated data chunk |
+| `fibu data search <words...>` | Search the data cloud |
+| `fibu validate <text...>` | Ask if data would be accepted |
+| `fibu import <file>` | Import `DATA` / `RULE` / `PLANET` lines |
+| `fibu galaxy visual` | Render the galaxy as terminal text |
+| `fibu galaxy end` | Create The End pack |
+| `fibu galaxy verify` | Verify digest and decompression |
+| `fibu memory` / `fibu forget` | Inspect or clear persistent memory |
+| `fibu run --model <file.gguf>` | Validate a GGUF file, then chat |
+
+Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RULES`, `FIBU_DATA`, `FIBU_GALAXY`, and `FIBU_CLOUD_URL`.
+
+## Data Enrichment
+
+Anyone can feed FibU data without writing code. FibU validates every item itself and answers `ACCEPTED` or `DENIED` with reasons.
+
+```text
+DATA|source|the capital of France is Paris
+RULE|capital of France|Paris
+PLANET|stars shine over the ocean at night
+```
+
+```bash
+fibu import data/example.txt
+```
+
+The complete method, validation table, examples, and quality rules are in [docs/DATA_ENRICHMENT.md](docs/DATA_ENRICHMENT.md).
+
+## Development
+
+FibU is developed in the open. The lead device cannot run heavy testing, so community testing is part of the project design.
+
+- **Developers:** start with [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+- **Testers:** run the community test protocol and open a Test Report issue.
+- **Data contributors:** follow [docs/DATA_ENRICHMENT.md](docs/DATA_ENRICHMENT.md).
+- **Native developers:** try the C/C++ model in [native/](native/README.md).
+
+Most wanted work:
+
+1. GGUF tensor inference behind the existing header validation.
+2. Data-cloud sync transport behind `FIBU_CLOUD_URL`.
+3. Canvas or WebGL galaxy front-end for visual development.
+4. Compile verification for the native C/C++ base on Linux, macOS, and Windows.
+5. Streaming output and context-window management.
+
+## Project Structure
+
+```text
+FibU/
+|-- Cargo.toml
+|-- README.md
+|-- LICENSE
+|-- CONTRIBUTING.md
+|-- data/
+|   `-- example.txt
+|-- docs/
+|   |-- ARCHITECTURE.md
+|   |-- DEVELOPMENT.md
+|   |-- DATA_ENRICHMENT.md
+|   |-- GALAXY_MODEL.md
+|   `-- assets/banner.svg
+|-- native/
+|   |-- include/galaxy.h
+|   |-- include/galaxy.hpp
+|   |-- src/galaxy.c
+|   |-- src/galaxy.cpp
+|   `-- examples/demo.c
+`-- src/
+    |-- main.rs
+    |-- config.rs
+    |-- self_state.rs
+    |-- memory.rs
+    |-- learn.rs
+    |-- data.rs
+    |-- decision.rs
+    |-- validate.rs
+    |-- galaxy.rs
+    `-- model.rs
+```
+
+## Roadmap
+
+- [x] Standalone Rust binary with zero external crates
+- [x] Persistent memory and self-state
+- [x] Self-learning and auto-learning rules
+- [x] Data cloud with decision traces
+- [x] Validation engine for contributor data
+- [x] Galaxy Model with black-hole compression and The End pack
+- [x] C/C++ base code model
+- [ ] GGUF tensor inference
+- [ ] Data-cloud remote sync
+- [ ] Galaxy WebGL / canvas visual front-end
+- [ ] Tool use, goals, and long-running autonomous sessions
+
+## Author
+
+**Yaser Ahmmed Ratul**  
+Bangladesh  
+Portfolio: [yaratul.com](https://yaratul.com)  
+GitHub: [yaratul2005](https://github.com/yaratul2005)
+
+FibU is created and maintained by Yaser Ahmmed Ratul as an open-source research project from Bangladesh.
 
 ## License
 
