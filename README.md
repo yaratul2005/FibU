@@ -34,6 +34,15 @@
 - [Author](#author)
 - [License](#license)
 
+## Documentation Map
+
+The full project context lives in Markdown beside this README:
+
+- [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) - **start here**: the complete repository map, every directory and file explained.
+- [docs/CORE_SYSTEMS.md](docs/CORE_SYSTEMS.md) - every internal core by name (Self-State, Memory, Self-Learning, Data Cloud, Decision, Validation, DNA/RNA, Galaxy, Model, Brain, Endless Void, Harness, Errors, Binary, Nebula Eye, GPU, Speech/Audio): purpose, knowledge value, use, and test for each.
+- [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) - use and test guidelines: exact commands, expected output, and the acceptance summary for community testers.
+- Deep specs: [Architecture](docs/ARCHITECTURE.md) - [Development](docs/DEVELOPMENT.md) - [Data Enrichment](docs/DATA_ENRICHMENT.md) - [DNA/RNA Model](docs/DNA_RNA_MODEL.md) - [Galaxy Model](docs/GALAXY_MODEL.md) - [Algorithms and Datapaths](docs/ALGORITHMS_AND_DATAPATHS.md) - [Nebula Eye](docs/NEBULA_EYE.md)
+
 ## Why FibU
 
 FibU is an open experiment in building a small AI system that behaves like a living local organism instead of a stateless prompt box.
