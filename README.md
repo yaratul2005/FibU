@@ -48,6 +48,9 @@ Not magic — concrete, inspectable mechanisms:
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layer design and roadmap.
 
+## Galaxy Model
+
+FibU organizes data as a living galaxy — see [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). Bits (0/1) are the base; solar systems are dense topic clusters with chunks orbiting by relevance; the black hole is the compression sink. `fibu galaxy visual` renders it, `fibu galaxy add` extends it (Infinity while alive), `fibu galaxy mature` stops expansion before death, and `fibu galaxy end` runs the massive black-hole pack that defines **The End** — one immutable archive, verified with `fibu galaxy verify`. The same model exists as C/C++ base code in [native/](native/README.md).
 ## Contributing
 
 PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Help wanted most on GGUF inference, streaming output, and the goal/tool-use layer.

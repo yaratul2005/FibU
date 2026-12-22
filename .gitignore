@@ -1,9 +1,12 @@
-﻿/target
+﻿# Ignore Rust
+/target
 *.gguf
 *.bin
 fibu-memory.txt
 fibu-self.txt
+.DS_Store
 fibu-rules.txt
 fibu-rules.txt.obs
 fibu-data.txt
-.DS_Store
+fibu-galaxy.txt
+fibu-galaxy.end

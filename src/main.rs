@@ -1,6 +1,7 @@
 ﻿mod config;
 mod data;
 mod decision;
+mod galaxy;
 mod learn;
 mod memory;
 mod model;
@@ -9,6 +10,7 @@ mod self_state;
 use config::Config;
 use data::DataCloud;
 use decision::Action;
+use galaxy::Galaxy;
 use learn::RuleEngine;
 use memory::Memory;
 use self_state::SelfState;
@@ -21,15 +23,26 @@ struct Ctx {
     state: SelfState,
     learn: RuleEngine,
     data: DataCloud,
+    galaxy: Galaxy,
 }
 
 impl Ctx {
     fn describe(&self) -> String {
-        format!(
+        let base = format!(
             "{}\n  rules  : {} learned/taught\n  data   : {}",
             self.state.describe(self.mem.entries.len(), &self.cfg.model_path),
             self.learn.rules.len(),
             self.data.stats()
+        );
+        format!(
+            "{}\n  galaxy : [{}] {} systems, {} planets, black hole {} chunks ({} -> {} bytes)",
+            base,
+            self.galaxy.state.as_str(),
+            self.galaxy.systems.len(),
+            self.galaxy.planet_count(),
+            self.galaxy.blackhole.absorbed_chunks,
+            self.galaxy.blackhole.original_bytes,
+            self.galaxy.blackhole.compressed.len()
         )
     }
 }
@@ -39,7 +52,7 @@ fn print_help() {
     println!();
     println!("USAGE:");
     println!("  fibu                            Show self status");
-    println!("  fibu self                       Introspection (binary, session, memory, rules, data)");
+    println!("  fibu self                       Introspection (binary, session, memory, rules, data, galaxy)");
     println!("  fibu ask <prompt...>            One-shot response (decision engine picks the source)");
     println!("  fibu chat                       Interactive chat REPL");
     println!("  fibu run [--model <file.gguf>]  Validate model (if given) then chat");
@@ -49,10 +62,16 @@ fn print_help() {
     println!("  fibu data add <text...>         Add a chunk to the data cloud");
     println!("  fibu data search <words...>     Search the data cloud");
     println!("  fibu data list|stats|sync       Inspect the data cloud");
+    println!("  fibu galaxy visual              Render the galaxy (stars, planets, black hole, life state)");
+    println!("  fibu galaxy add <text...>       Extend the galaxy with data (Infinity while alive)");
+    println!("  fibu galaxy mature              Stop expanding (before death)");
+    println!("  fibu galaxy collapse            Black-hole compression absorbs all systems");
+    println!("  fibu galaxy end                 THE END: massive black-hole pack, immutable");
+  println!("  fibu galaxy verify              Verify The End pack (digest + decompress)");
     println!("  fibu memory | fibu forget       List or clear persistent memory");
     println!();
-    println!("ENV: FIBU_MODEL FIBU_MEMORY FIBU_SELF FIBU_RULES FIBU_DATA FIBU_CLOUD_URL");
-    println!("CHAT: /self /memory /forget /rules /data /decide <p> /teach <a> => <b> /exit");
+    println!("ENV: FIBU_MODEL FIBU_MEMORY FIBU_SELF FIBU_RULES FIBU_DATA FIBU_GALAXY FIBU_CLOUD_URL");
+    println!("CHAT: /self /memory /forget /rules /data /galaxy /decide <p> /teach <a> => <b> /exit");
 }
 
 fn is_memory_intent(p: &str) -> bool {
@@ -123,9 +142,24 @@ fn list_rules(ctx: &Ctx) -> String {
         .collect::<Vec<_>>().join("\n")
 }
 
+fn galaxy_cmd(ctx: &mut Ctx, sub: Option<&str>, rest: &[String]) -> String {
+    match sub {
+        Some("visual") | Some("status") | None => ctx.galaxy.visual(),
+        Some("add") => {
+            let text = rest.join(" ");
+            match ctx.galaxy.extend(&text) { Ok(m) => m, Err(e) => format!("error: {e}") }
+        }
+        Some("verify") => match galaxy::verify_pack(&ctx.galaxy.pack_path()) { Ok(m) => m, Err(e) => format!("error: {e}") },
+        Some("mature") => { ctx.galaxy.stop_expansion(); format!("galaxy is Mature — expansion stopped before death ({} planets kept readable)", ctx.galaxy.planet_count()) }
+        Some("collapse") => match ctx.galaxy.collapse() { Ok(m) => m, Err(e) => format!("error: {e}") },
+        Some("end") => match ctx.galaxy.the_end() { Ok(m) => m, Err(e) => format!("error: {e}") },
+        _ => "usage: fibu galaxy visual|add|mature|collapse|end".to_string(),
+    }
+}
+
 fn chat(ctx: &mut Ctx) {
     println!("{}", ctx.describe());
-    println!("FibU chat — /self /memory /forget /rules /data /decide <p> /teach <a> => <b> /exit");
+    println!("FibU chat — /self /memory /forget /rules /data /galaxy /decide <p> /teach <a> => <b> /exit");
     let stdin = io::stdin();
     let mut stdout = io::stdout();
     loop {
@@ -142,6 +176,7 @@ fn chat(ctx: &mut Ctx) {
             "/forget" => { ctx.mem.forget_all(); println!("memory cleared"); }
             "/rules" => println!("{}", list_rules(ctx)),
             "/data" => println!("{}\n{}", ctx.data.stats(), ctx.data.sync_status()),
+            "/galaxy" => println!("{}", ctx.galaxy.visual()),
             _ if line.starts_with("/decide ") => {
                 let p = &line[8..];
                 let rule = ctx.learn.find(p).cloned();
@@ -174,7 +209,8 @@ fn main() {
     state.save(&cfg.self_path);
     let learn = RuleEngine::load(&cfg.rules_path);
     let data = DataCloud::load(&cfg.data_path);
-    let mut ctx = Ctx { cfg, mem, state, learn, data };
+    let galaxy = Galaxy::load(&cfg.galaxy_path);
+    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy };
 
     match cmd {
         "-h" | "--help" | "help" => print_help(),
@@ -193,6 +229,11 @@ fn main() {
                 let d = decision::decide(&p, rule.as_ref(), &hits, is_memory_intent(&p));
                 println!("{}", d.trace.join("\n"));
             }
+        }
+        "galaxy" => {
+            let sub = args.get(2).map(|s| s.as_str());
+            let rest: Vec<String> = if args.len() > 3 { args[3..].to_vec() } else { Vec::new() };
+            println!("{}", galaxy_cmd(&mut ctx, sub, &rest));
         }
         "data" => {
             match args.get(2).map(|s| s.as_str()) {
