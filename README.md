@@ -1,0 +1,50 @@
+﻿# FibU
+
+**FibU is a standalone, self-aware LLM binary.** One executable. No server, no account, no required network. It runs locally, remembers across sessions, and can inspect its own state.
+
+> Status: v0.1 bootstrap. The standalone binary, persistent memory, and self-introspection loop work end to end today. GGUF tensor inference is the next milestone — the loader already validates GGUF files, and the bootstrap engine is deliberately honest that weights did not produce its text yet.
+
+## Quick start
+
+```bash
+git clone https://github.com/yaratul2005/FibU.git
+cd FibU
+cargo build --release
+
+./target/release/fibu self
+./target/release/fibu ask "who are you"
+./target/release/fibu ask "remember my name is Ratul"
+./target/release/fibu chat
+```
+
+On Windows the binary is `target\release\fibu.exe`. No external crates are needed — the bootstrap build compiles offline with only the Rust standard library, so the binary stays truly standalone.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `fibu` / `fibu self` | Introspection: binary path, session, turns, memory, model |
+| `fibu ask <prompt...>` | One-shot response |
+| `fibu chat` | Interactive REPL (`/self`, `/memory`, `/forget`, `/exit`) |
+| `fibu run --model <file.gguf>` | Validate a GGUF model, then chat |
+| `fibu memory` / `fibu forget` | List or clear persistent memory |
+
+Environment: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF` override the model and state file paths.
+
+## What "self-aware" means here
+
+Not magic — concrete, inspectable mechanisms:
+
+- **Self-state** — FibU knows its name, version, binary location, session count, and total turns, persisted on disk (`src/self_state.rs`).
+- **Persistent memory** — facts survive restarts (`src/memory.rs`); say `remember <fact>` and ask `what do you remember`.
+- **Honest backend** — the GGUF check validates real model files today (`src/model.rs`); generation clearly labels bootstrap output until inference is wired in.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layer design and roadmap.
+
+## Contributing
+
+PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Help wanted most on GGUF inference, streaming output, and the goal/tool-use layer.
+
+## License
+
+[MIT](LICENSE) — free for everyone to use, modify, and share.

@@ -1,0 +1,15 @@
+﻿[package]
+name = "fibu"
+version = "0.1.0"
+edition = "2021"
+description = "FibU - standalone, self-aware LLM binary. One executable, local-first inference, persistent memory and introspection."
+license = "MIT"
+repository = "https://github.com/yaratul2005/FibU"
+keywords = ["llm", "inference", "gguf", "standalone", "ai"]
+categories = ["command-line-utilities"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

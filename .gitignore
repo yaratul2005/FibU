@@ -1,0 +1,6 @@
+﻿/target
+*.gguf
+*.bin
+fibu-memory.txt
+fibu-self.txt
+.DS_Store
