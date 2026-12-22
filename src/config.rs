@@ -11,6 +11,7 @@ pub struct Config {
     pub harness_path: String,
     pub void_path: String,
     pub universe_path: String,
+    pub hardware_path: String,
     pub errors_path: String,
 }
 
@@ -25,7 +26,8 @@ impl Config {
         let harness_path = env::var("FIBU_HARNESS").unwrap_or_else(|_| "fibu-harness.txt".to_string());
         let void_path = env::var("FIBU_VOID").unwrap_or_else(|_| "fibu-void.txt".to_string());
         let universe_path = env::var("FIBU_UNIVERSE").unwrap_or_else(|_| "fibu-universe.txt".to_string());
+        let hardware_path = env::var("FIBU_HARDWARE").unwrap_or_else(|_| "fibu-hardware.txt".to_string());
         let errors_path = env::var("FIBU_ERRORS").unwrap_or_else(|_| "fibu-errors.txt".to_string());
-        Self { model_path, memory_path, self_path, rules_path, data_path, galaxy_path, harness_path, void_path, errors_path, universe_path }
+        Self { model_path, memory_path, self_path, rules_path, data_path, galaxy_path, harness_path, void_path, errors_path, universe_path, hardware_path }
     }
 }

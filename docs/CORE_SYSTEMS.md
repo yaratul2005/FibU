@@ -132,3 +132,10 @@ test it. Test commands assume a release build; see
 - **Use:** `fibu universe [calibrate]` - `fibu quantum measure/rank` - `fibu bigbang trigger [--power 99]`
 - **Test:** `cargo test --release quantum`, `... calibration`, `... universe`, `... bigbang` (grant caps, Bell state, stage scoring, state persistence)
 - **Learn:** coordination, calibration, earned capability unlocks, and quantum-inspired computing - with honest simulation scope. Full spec: [UNIVERSE_BIGBANG.md](UNIVERSE_BIGBANG.md).
+
+## 19. Hardware System - "What machine do I live on?"
+- **Code:** `src/hardware.rs` - **State:** `fibu-hardware.txt` (+ `.freehand` flag)
+- **Purpose:** Auto-detection (OS, arch, cores, host), hardware sync snapshots with DNA-fingerprint drift detection, a capabilities registry (HW-CPU..HW-FREE with honest AVAILABLE/DEGRADED/UNAVAILABLE), an issue-check framework, and free-hand mode: guarded, logged, 30s-capped execution of any driver/hardware tool, off by default.
+- **Use:** `fibu hardware [sync|check]` - `fibu hardware freehand enable|disable` - `fibu hardware exec <program> [args...]`
+- **Test:** `cargo test --release hardware` (detection, freehand toggle, sync roundtrip) + the freehand refuse/enable/exec/disable flow
+- **Learn:** device abstraction, drift detection, capability honesty, and power-with-guardrails design. Full spec: [HARDWARE_SYNC.md](HARDWARE_SYNC.md).

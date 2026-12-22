@@ -36,6 +36,10 @@ pub const DICTIONARY: &[Problem] = &[
     Problem { id: "P030", pattern: "cannot read", cause: "a registered harness/import file is missing or unreadable", fix: "check the path in fibu harness list; re-register the correct file", severity: "harness" },
     Problem { id: "P031", pattern: "integrity tag mismatch", cause: "vault data is corrupted or the passphrase is wrong", fix: "re-check FIBU_VAULT_KEY; corrupted sealed data cannot be recovered", severity: "vault" },
     Problem { id: "P040", pattern: "unknown command", cause: "the CLI word is not a FibU command", fix: "run fibu --help and use a listed command", severity: "usage" },
+    Problem { id: "P050", pattern: "not writable", cause: "the state directory cannot be written (permissions or sandbox)", fix: "point FIBU_* state files at a writable folder", severity: "hardware" },
+    Problem { id: "P051", pattern: "cargo not on PATH", cause: "the Rust toolchain bin directory is not on PATH", fix: "add %USERPROFILE%\\.cargo\\bin (or your rustup bin) to PATH", severity: "hardware" },
+    Problem { id: "P052", pattern: "freehand is off", cause: "free-hand driver access was requested while the mode is disabled", fix: "enable deliberately: fibu hardware freehand enable", severity: "hardware" },
+    Problem { id: "P053", pattern: "timed out", cause: "a free-hand command exceeded the 30 second cap", fix: "run long driver operations in your own terminal; free-hand is for quick probes", severity: "hardware" },
 ];
 
 /// Match raw error text against the dictionary (first hit wins).

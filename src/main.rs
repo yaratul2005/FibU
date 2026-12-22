@@ -10,6 +10,7 @@ mod dna;
 mod errors;
 mod galaxy;
 mod gpu;
+mod hardware;
 mod harness;
 mod learn;
 mod memory;
@@ -44,6 +45,7 @@ struct Ctx {
     void_state: void::VoidState,
     errors: errors::ErrorLog,
     universe: universe::Universe,
+    freehand: hardware::FreeHand,
 }
 
 impl Ctx {
@@ -66,7 +68,8 @@ impl Ctx {
             self.harness.sources.len()
         );
         let base3 = format!("{}\n  {}", base2, brain::status_line(self.harness.sources.len(), self.void_state.cycles, &void::blacksid(self.void_state.last_blacksid), self.data.chunks.len(), self.galaxy.state.as_str()));
-        format!("{}\n  {}", base3, self.universe.status())
+        let base4 = format!("{}\n  {}", base3, self.universe.status());
+        format!("{}\n  hardware: {} · freehand {}", base4, hardware::detect().describe(), if self.freehand.enabled { "ON" } else { "off" })
     }
 }
 
@@ -104,6 +107,8 @@ fn print_help() {
     println!("  fibu universe [calibrate]        Universe state, power, unlock stage");
     println!("  fibu quantum measure|rank        Quantum process simulator (super functions)");
     println!("  fibu bigbang trigger [--power 99]  BigBang burst across the whole mind");
+    println!("  fibu hardware [sync|check]       Hardware detect, sync, capabilities, issues");
+    println!("  fibu hardware freehand enable|disable / exec <program> [args...]  Free-hand driver access");
     println!("  fibu eye status|process|detect|live  Nebula Eye vision (PPM/PGM, kernels, motion)");
     println!("  fibu gpu status|kernels          GPU framework (wgpu dependency contract, WGSL)");
     println!("  fibu hear <file.wav>             Analyse audio (RMS, peak, voiced segments)");
@@ -323,7 +328,8 @@ fn main() {
     let void_state = void::VoidState::load(&cfg.void_path);
     let errors_log = errors::ErrorLog::new(&cfg.errors_path);
     let universe = universe::Universe::load(&cfg.universe_path);
-    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy, harness, void_state, errors: errors_log, universe };
+    let freehand = hardware::FreeHand::load(&format!("{}.freehand", cfg.hardware_path));
+    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy, harness, void_state, errors: errors_log, universe, freehand };
 
     match cmd {
         "-h" | "--help" | "help" => print_help(),
@@ -636,6 +642,62 @@ fn main() {
                     println!("{}", ctx.universe.status());
                 }
                 _ => println!("usage: fibu bigbang trigger [--power 99] - connect and burst the Universe (granted by unlock stage)"),
+            }
+        }
+        "hardware" => {
+            let info = hardware::detect();
+            match args.get(2).map(|s| s.as_str()) {
+                Some("sync") => {
+                    let snap = hardware::sync(&ctx.cfg.hardware_path, &info);
+                    println!("hardware synced: fingerprint {} at unix {}\n  {}", snap.fingerprint, snap.synced_unix, snap.summary);
+                }
+                Some("check") => {
+                    let mut issues = hardware::base_checks(&ctx.cfg, &info);
+                    // Subsystem checks appended by the framework caller.
+                    if ctx.galaxy.state == galaxy::LifeState::TheEnd {
+                        match galaxy::verify_pack(&ctx.galaxy.pack_path()) {
+                            Ok(m) => issues.push(hardware::Issue { level: "PASS", id: "HW-CHECK-PACK".to_string(), message: m }),
+                            Err(e) => issues.push(hardware::Issue { level: "FAIL", id: "P020".to_string(), message: e }),
+                        }
+                    }
+                    let err_lines = ctx.errors.list().lines().count();
+                    if ctx.errors.list().contains("ESCALATED") {
+                        issues.push(hardware::Issue { level: "WARN", id: "HW-CHECK-ERR".to_string(), message: format!("sustained errors include ESCALATED entries ({err_lines} lines) — see: fibu errors") });
+                    }
+                    println!("hardware issue check:\n{}", hardware::issue_report(&issues));
+                    println!("{}", hardware::drift(&ctx.cfg.hardware_path, &info));
+                }
+                Some("freehand") => {
+                    match args.get(3).map(|s| s.as_str()) {
+                        Some("enable") => { ctx.freehand.set(true); println!("FREE-HAND MODE ENABLED — fibu hardware exec can now run any driver/hardware tool. Every run is logged. Disable: fibu hardware freehand disable"); }
+                        Some("disable") => { ctx.freehand.set(false); println!("free-hand mode disabled"); }
+                        _ => println!("freehand is {}", if ctx.freehand.enabled { "ON" } else { "off" }),
+                    }
+                }
+                Some("exec") => {
+                    let argv: Vec<String> = args[3..].to_vec();
+                    if argv.is_empty() { println!("usage: fibu hardware exec <program> [args...]"); }
+                    else if !ctx.freehand.enabled {
+                        let msg = "freehand is off — refusing driver/hardware exec";
+                        ctx.errors.record("hardware", msg);
+                        println!("error: {msg} (enable: fibu hardware freehand enable)");
+                    } else {
+                        match hardware::exec_freehand(&argv) {
+                            Ok(out) => {
+                                println!("[freehand] {} -> code {:?}", argv.join(" "), out.code);
+                                if !out.stdout.trim().is_empty() { println!("{}", out.stdout.trim()); }
+                                if !out.stderr.trim().is_empty() { eprintln!("{}", out.stderr.trim()); }
+                                if out.timed_out { ctx.errors.record("hardware", "freehand command timed out"); }
+                            }
+                            Err(e) => { let pid = ctx.errors.record("hardware", &e); println!("error [{pid}]: {e}"); }
+                        }
+                    }
+                }
+                _ => {
+                    println!("{}", hardware::capability_report(&info));
+                    println!("{}", hardware::drift(&ctx.cfg.hardware_path, &info));
+                    println!("freehand: {} (fibu hardware freehand enable|disable; fibu hardware exec <program> [args...])", if ctx.freehand.enabled { "ON" } else { "off" });
+                }
             }
         }
         "validate" => {
