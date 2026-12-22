@@ -1,7 +1,10 @@
+mod binary;
+mod brain;
 mod config;
 mod data;
 mod decision;
 mod dna;
+mod errors;
 mod galaxy;
 mod harness;
 mod learn;
@@ -9,6 +12,7 @@ mod memory;
 mod model;
 mod self_state;
 mod validate;
+mod void;
 
 use config::Config;
 use data::DataCloud;
@@ -29,6 +33,8 @@ struct Ctx {
     data: DataCloud,
     galaxy: Galaxy,
     harness: Harness,
+    void_state: void::VoidState,
+    errors: errors::ErrorLog,
 }
 
 impl Ctx {
@@ -39,7 +45,7 @@ impl Ctx {
             self.learn.rules.len(),
             self.data.stats()
         );
-        format!(
+        let base2 = format!(
             "{}\n  galaxy : [{}] {} systems, {} planets, black hole {} chunks ({} -> {} bytes)\n  harness: {} source(s) registered",
             base,
             self.galaxy.state.as_str(),
@@ -49,12 +55,13 @@ impl Ctx {
             self.galaxy.blackhole.original_bytes,
             self.galaxy.blackhole.compressed.len(),
             self.harness.sources.len()
-        )
+        );
+        format!("{}\n  {}", base2, brain::status_line(self.harness.sources.len(), self.void_state.cycles, &void::blacksid(self.void_state.last_blacksid), self.data.chunks.len(), self.galaxy.state.as_str()))
     }
 }
 
 fn print_help() {
-    println!("FibU v{} — standalone, self-aware LLM binary", env!("CARGO_PKG_VERSION"));
+    println!("FibU v{} â€” standalone, self-aware LLM binary", env!("CARGO_PKG_VERSION"));
     println!();
     println!("USAGE:");
     println!("  fibu                            Show self status");
@@ -74,6 +81,16 @@ fn print_help() {
     println!("  fibu galaxy collapse            Black-hole compression absorbs all systems");
     println!("  fibu galaxy end                 THE END: massive black-hole pack, immutable");
   println!("  fibu galaxy verify              Verify The End pack (digest + decompress)");
+    println!("  fibu validate <text...>         Ask the validation engine: ACCEPTED or DENIED, with reasons");
+    println!("  fibu import <file>              Bulk-add DATA/RULE/PLANET lines (see docs/DATA_ENRICHMENT.md)");
+    println!("  fibu dna <text...>              Show DNA genes, fingerprint, RNA strand");
+    println!("  fibu match <A> => <B>           RNA match score and duplicate verdict");
+    println!("  fibu harness add-file|add-url|list|run  Internet data harness");
+    println!("  fibu brain                      Brain status (auto-collect, visual, vault, errors)");
+    println!("  fibu vault lock|unlock          Seal / open knowledge (FIBU_VAULT_KEY)");
+    println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
+    println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
+    println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
     println!("  fibu memory | fibu forget       List or clear persistent memory");
     println!();
     println!("ENV: FIBU_MODEL FIBU_MEMORY FIBU_SELF FIBU_RULES FIBU_DATA FIBU_GALAXY FIBU_CLOUD_URL");
@@ -128,7 +145,7 @@ fn handle_prompt(ctx: &mut Ctx, prompt: &str) -> String {
         Action::Bootstrap => {
             let resp = model::generate(p, &ctx.mem.context(5), &ctx.state.name, ctx.state.total_turns);
             match ctx.learn.observe(p, &resp) {
-                Some(id) => format!("{resp} (learned as rule #{id} — next time I answer this from the rule)"),
+                Some(id) => format!("{resp} (learned as rule #{id} â€” next time I answer this from the rule)"),
                 None => resp,
             }
         }
@@ -149,7 +166,7 @@ fn import_lines(ctx: &mut Ctx, body: &str) -> (u32, u32, u32) {
             validate::Contribution::Rule { trigger, response } => validate::validate_rule(trigger, response),
             validate::Contribution::Planet { text } => validate::validate_text(text),
         };
-        if !verdict.is_accept() { bad += 1; println!("line {}: {}", n + 1, verdict.describe()); continue; }
+        if !verdict.is_accept() { bad += 1; ctx.errors.record("import", &verdict.describe()); println!("line {}: {}", n + 1, verdict.describe()); continue; }
         match c {
             validate::Contribution::Data { source, text } => match ctx.data.add_checked(&text, &source) {
                 data::AddOutcome::Added(_) => ok += 1,
@@ -164,6 +181,37 @@ fn import_lines(ctx: &mut Ctx, body: &str) -> (u32, u32, u32) {
     }
     (ok, bad, dup)
 }
+
+/// One Endless Void loop (one BlackSID): crawl roots + registered
+/// harness files, enrich everything found, sustain every error.
+fn void_cycle(ctx: &mut Ctx, roots: &[String]) -> String {
+    let sid = ctx.void_state.next_blacksid();
+    let mut all_roots: Vec<String> = roots.to_vec();
+    for s in &ctx.harness.sources {
+        if s.kind == harness::SourceKind::File { all_roots.push(s.locator.clone()); }
+    }
+    let files = void::gather_files(&all_roots);
+    let (mut ok, mut bad, mut dup) = (0u32, 0u32, 0u32);
+    for f in &files {
+        match std::fs::read_to_string(f) {
+            Ok(body) => { let r = import_lines(ctx, &body); ok += r.0; bad += r.1; dup += r.2; }
+            Err(e) => {
+                bad += 1;
+                let msg = format!("cannot read {}: {e}", f.display());
+                let pid = ctx.errors.record("void", &msg);
+                println!("[{sid}] sustained error [{pid}]: {msg}");
+            }
+        }
+    }
+    ctx.void_state.cycles += 1;
+    ctx.void_state.files_seen += files.len() as u64;
+    ctx.void_state.accepted += ok as u64;
+    ctx.void_state.denied += bad as u64;
+    ctx.void_state.duplicates += dup as u64;
+    ctx.void_state.save();
+    format!("[{sid}] crawled {} files: {ok} accepted, {bad} denied, {dup} duplicates refused - void cycle {} complete", files.len(), ctx.void_state.cycles)
+}
+
 fn teach_from_text(ctx: &mut Ctx, text: &str) -> String {
     let mut parts = text.splitn(2, "=>");
     let (trigger, response) = (parts.next().unwrap_or("").trim(), parts.next().unwrap_or("").trim());
@@ -176,13 +224,13 @@ fn teach_from_text(ctx: &mut Ctx, text: &str) -> String {
     }
     let id = ctx.learn.teach(trigger, response);
     ctx.data.add(response, "rule");
-    format!("Learned rule #{id}: when \"{trigger}\" → \"{response}\"")
+    format!("Learned rule #{id}: when \"{trigger}\" â†’ \"{response}\"")
 }
 
 fn list_rules(ctx: &Ctx) -> String {
-    if ctx.learn.rules.is_empty() { return "no rules yet — teach one: fibu teach ping => pong".to_string(); }
+    if ctx.learn.rules.is_empty() { return "no rules yet â€” teach one: fibu teach ping => pong".to_string(); }
     ctx.learn.rules.iter()
-        .map(|r| format!("#{:<3} hash={} weight={:<5.2} hits={:<3} \"{}\" → \"{}\"", r.id, &learn::trigger_hash(&r.trigger)[..8], r.weight, r.hits, r.trigger, r.response))
+        .map(|r| format!("#{:<3} hash={} weight={:<5.2} hits={:<3} \"{}\" â†’ \"{}\"", r.id, &learn::trigger_hash(&r.trigger)[..8], r.weight, r.hits, r.trigger, r.response))
         .collect::<Vec<_>>().join("\n")
 }
 
@@ -194,7 +242,7 @@ fn galaxy_cmd(ctx: &mut Ctx, sub: Option<&str>, rest: &[String]) -> String {
             match ctx.galaxy.extend(&text) { Ok(m) => m, Err(e) => format!("error: {e}") }
         }
         Some("verify") => match galaxy::verify_pack(&ctx.galaxy.pack_path()) { Ok(m) => m, Err(e) => format!("error: {e}") },
-        Some("mature") => { ctx.galaxy.stop_expansion(); format!("galaxy is Mature — expansion stopped before death ({} planets kept readable)", ctx.galaxy.planet_count()) }
+        Some("mature") => { ctx.galaxy.stop_expansion(); format!("galaxy is Mature â€” expansion stopped before death ({} planets kept readable)", ctx.galaxy.planet_count()) }
         Some("collapse") => match ctx.galaxy.collapse() { Ok(m) => m, Err(e) => format!("error: {e}") },
         Some("end") => match ctx.galaxy.the_end() { Ok(m) => m, Err(e) => format!("error: {e}") },
         _ => "usage: fibu galaxy visual|add|mature|collapse|end".to_string(),
@@ -203,7 +251,7 @@ fn galaxy_cmd(ctx: &mut Ctx, sub: Option<&str>, rest: &[String]) -> String {
 
 fn chat(ctx: &mut Ctx) {
     println!("{}", ctx.describe());
-    println!("FibU chat — /self /memory /forget /rules /data /galaxy /decide <p> /teach <a> => <b> /exit");
+    println!("FibU chat â€” /self /memory /forget /rules /data /galaxy /decide <p> /teach <a> => <b> /exit");
     let stdin = io::stdin();
     let mut stdout = io::stdout();
     loop {
@@ -255,7 +303,9 @@ fn main() {
     let data = DataCloud::load(&cfg.data_path);
     let galaxy = Galaxy::load(&cfg.galaxy_path);
     let harness = Harness::load(&cfg.harness_path);
-    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy, harness };
+    let void_state = void::VoidState::load(&cfg.void_path);
+    let errors_log = errors::ErrorLog::new(&cfg.errors_path);
+    let mut ctx = Ctx { cfg, mem, state, learn, data, galaxy, harness, void_state, errors: errors_log };
 
     match cmd {
         "-h" | "--help" | "help" => print_help(),
@@ -288,7 +338,7 @@ fn main() {
                     else {
                         match validate::validate_text(&text) {
                             validate::Verdict::Accept => match ctx.data.add_checked(&text, "user") {
-                                data::AddOutcome::Added(id) => println!("ACCEPTED — added chunk #{id} to the data cloud"),
+                                data::AddOutcome::Added(id) => println!("ACCEPTED â€” added chunk #{id} to the data cloud"),
                                 data::AddOutcome::Duplicate(id) => println!("DENIED (anti-duplication: exact DNA duplicate of chunk #{id})"),
                                 data::AddOutcome::NearDuplicate(id, s) => println!("DENIED (anti-duplication: RNA match {s:.2} with chunk #{id})"),
                             },
@@ -329,7 +379,7 @@ fn main() {
                 let (da, db) = (dna::Dna::of(a), dna::Dna::of(b));
                 let score = dna::rna_match(&da, &db);
                 let verdict = if dna::is_exact_duplicate(&da, &db) { "EXACT DUPLICATE" } else if score >= dna::NEAR_DUPLICATE_THRESHOLD { "NEAR-DUPLICATE" } else if score >= dna::SYSTEM_MATCH_THRESHOLD { "SAME SOLAR SYSTEM" } else if score > 0.0 { "RELATED" } else { "UNRELATED" };
-                println!("RNA match {score:.2} — {verdict}");
+                println!("RNA match {score:.2} â€” {verdict}");
             }
         }
         "harness" => {
@@ -337,13 +387,13 @@ fn main() {
                 Some("add-file") => {
                     let p = args[3..].join(" ");
                     if p.trim().is_empty() { println!("usage: fibu harness add-file <path>"); }
-                    else if ctx.harness.register(harness::SourceKind::File, &p) { println!("harness: file source registered — {p}"); }
+                    else if ctx.harness.register(harness::SourceKind::File, &p) { println!("harness: file source registered â€” {p}"); }
                     else { println!("harness: source already registered"); }
                 }
                 Some("add-url") => {
                     let u = args[3..].join(" ");
                     if u.trim().is_empty() { println!("usage: fibu harness add-url <url>"); }
-                    else if ctx.harness.register(harness::SourceKind::Url, &u) { println!("harness: URL source registered with provenance — {u} (network fetch is a future milestone; save content as a file to enrich now)"); }
+                    else if ctx.harness.register(harness::SourceKind::Url, &u) { println!("harness: URL source registered with provenance â€” {u} (network fetch is a future milestone; save content as a file to enrich now)"); }
                     else { println!("harness: source already registered"); }
                 }
                 Some("list") | None => println!("{}", ctx.harness.list()),
@@ -363,7 +413,60 @@ fn main() {
                 }
                 _ => println!("usage: fibu harness add-file|add-url|list|run"),
             }
-        }        "validate" => {
+        }        "binary" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("encode") => println!("{}", binary::text_to_binary(&args[3..].join(" "))),
+                Some("decode") => match binary::binary_to_text(&args[3..].join(" ")) { Ok(s) => println!("{s}"), Err(e) => println!("error: {e}") },
+                _ => println!("usage: fibu binary encode <text...> | decode <bitstring>"),
+            }
+        }
+        "brain" => {
+            println!("{}", ctx.describe());
+            println!("{}", ctx.void_state.status());
+            println!("{}", ctx.errors.list());
+        }
+        "vault" => {
+            let key = env::var("FIBU_VAULT_KEY").unwrap_or_else(|_| "fibu-void-key".to_string());
+            match args.get(2).map(|s| s.as_str()) {
+                Some("lock") => println!("{}", brain::vault_lock(&args[3..].join(" "), &key)),
+                Some("unlock") => match brain::vault_unlock(&args[3..].join(""), &key) {
+                    Ok(s) => println!("{s}"),
+                    Err(e) => { ctx.errors.record("vault", &e); println!("error: {e}"); }
+                },
+                _ => println!("usage: fibu vault lock <text...> | unlock <tag:hex>  (key from FIBU_VAULT_KEY)"),
+            }
+        }
+        "void" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("status") | None => println!("{}", ctx.void_state.status()),
+                Some("run") => {
+                    let mut cycles: u64 = 1;
+                    let mut roots: Vec<String> = Vec::new();
+                    let mut i = 3;
+                    while i < args.len() {
+                        if args[i] == "--cycles" { if let Some(v) = args.get(i + 1) { cycles = v.parse().unwrap_or(1); } i += 2; }
+                        else { roots.push(args[i].clone()); i += 1; }
+                    }
+                    println!("the endless void awakens - {} (Ctrl+C to stop)", if cycles == 0 { "endless cycles".to_string() } else { format!("{cycles} cycle(s)") });
+                    let mut done: u64 = 0;
+                    loop {
+                        println!("{}", void_cycle(&mut ctx, &roots));
+                        done += 1;
+                        if cycles != 0 && done >= cycles { break; }
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                    }
+                    println!("{}", ctx.void_state.status());
+                }
+                _ => println!("usage: fibu void status | run [--cycles N] [root...]"),
+            }
+        }
+        "errors" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("diagnose") => println!("{}", errors::explain(&args[3..].join(" "))),
+                _ => println!("{}", ctx.errors.list()),
+            }
+        }
+        "validate" => {
             let text = args[2..].join(" ");
             if text.trim().is_empty() { println!("usage: fibu validate <text...>"); } else { println!("{}", validate::validate_text(&text).describe()); }
         }
@@ -389,7 +492,7 @@ fn main() {
         "run" => {
             if let Some(m) = &ctx.cfg.model_path.clone() {
                 match model::check_gguf(m) {
-                    Ok((size, ver)) => println!("GGUF OK: {m} ({size} bytes, version bytes {ver:?}) — runner wiring is the next milestone."),
+                    Ok((size, ver)) => println!("GGUF OK: {m} ({size} bytes, version bytes {ver:?}) â€” runner wiring is the next milestone."),
                     Err(e) => { eprintln!("error: {e}"); std::process::exit(2); }
                 }
             }

@@ -1,9 +1,9 @@
-﻿<p align="center">
+<p align="center">
   <img src="docs/assets/banner.svg" alt="FibU — Standalone Self-Aware LLM Binary" width="100%">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.3.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/version-0.4.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
   <img src="https://img.shields.io/badge/language-Rust-d9a441?style=flat-square" alt="Rust">
   <img src="https://img.shields.io/badge/base%20model-C%20%2F%20C%2B%2B-405149?style=flat-square" alt="C and C++ base model">
   <img src="https://img.shields.io/badge/license-MIT-1d6f5f?style=flat-square" alt="MIT License">
@@ -16,7 +16,7 @@
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
 
-> **Current status:** v0.3. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
+> **Current status:** v0.4. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
 
 ---
 
@@ -73,7 +73,9 @@ Run the test suite:
 cargo test --release
 ```
 
-At the time of writing, the suite contains 22 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, and the full galaxy lifecycle.
+At the time of writing, the suite contains 31 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, the Endless Void hunger loop with BlackSID counters, error sustain, the vault cipher, the pure binary toolkit, and the full galaxy lifecycle.
+
+Full algorithmic definitions, datapaths, and the compression spec live in [docs/ALGORITHMS_AND_DATAPATHS.md](docs/ALGORITHMS_AND_DATAPATHS.md).
 
 ## Core Systems
 
@@ -90,6 +92,10 @@ FibU is layered so every behaviour can be inspected from the terminal.
 | DNA / RNA | `src/dna.rs` | Genes, fingerprints, RNA match, anti-duplication |
 | Harness | `src/harness.rs` | Internet data intake registry and staging |
 | Galaxy | `src/galaxy.rs` | Solar systems, black hole, lifecycle, The End |
+| Brain | `src/brain.rs` | Auto-collect status, visual, vault encryption |
+| Endless Void | `src/void.rs` | Hunger loop, BlackSID cycles, bounded crawl |
+| Errors | `src/errors.rs` | Problem dictionary + error sustain log |
+| Binary | `src/binary.rs` | Pure binary toolkit (text <-> bits, hex)
 | Model | `src/model.rs` | GGUF validation and bootstrap engine |
 
 A normal prompt flows like this:
@@ -141,6 +147,11 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu dna <text...>` | Show DNA genes, fingerprint, RNA strand |
 | `fibu match <A> => <B>` | RNA match score and duplicate verdict |
 | `fibu harness ...` | Register and run internet data sources |
+| `fibu brain` | Brain status: auto-collect, visual, vault, errors |
+| `fibu void run [--cycles N]` | Endless Void hunger loop (BlackSID cycles) |
+| `fibu vault lock/unlock` | Vault encryption for knowledge chunks |
+| `fibu errors [diagnose]` | Problem dictionary + sustained errors |
+| `fibu binary encode/decode` | Pure binary conversion toolkit |
 | `fibu import <file>` | Import `DATA` / `RULE` / `PLANET` lines |
 | `fibu galaxy visual` | Render the galaxy as terminal text |
 | `fibu galaxy end` | Create The End pack |
@@ -149,6 +160,13 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu run --model <file.gguf>` | Validate a GGUF file, then chat |
 
 Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RULES`, `FIBU_DATA`, `FIBU_GALAXY`, `FIBU_HARNESS`, and `FIBU_CLOUD_URL`.
+
+## The Endless Void, Brain, and Errors
+
+- **Endless Void** (`fibu void run [--cycles N] [root...]`) - the realtime hunger loop: cycles through registered harness files + given roots, enriches everything via validate -> DNA -> anti-dup, persists counters, and never dies on bad data. Each loop is a **BlackSID** (`BLACKS-000001`, ...). `--cycles 0` loops until Ctrl+C.
+- **Brain** (`fibu brain`) - one-screen health: auto-collection status, galaxy visual state, vault readiness, and the sustained-error report.
+- **Vault encryption** (`fibu vault lock/unlock`, key from `FIBU_VAULT_KEY`) - educational xorshift stream cipher with integrity tag; honest scope note in `src/brain.rs`.
+- **Smart errors** (`fibu errors`, `fibu errors diagnose <text>`) - problem dictionary (P001-P999) with cause and fix for every sustained error, plus an append-only error log with escalation counters.
 
 ## Data Enrichment
 
@@ -199,6 +217,7 @@ FibU/
 |   |-- DEVELOPMENT.md
 |   |-- DATA_ENRICHMENT.md
 |   |-- GALAXY_MODEL.md
+|   |-- ALGORITHMS_AND_DATAPATHS.md
 |   `-- assets/banner.svg
 |-- native/
 |   |-- include/galaxy.h
@@ -218,6 +237,10 @@ FibU/
     |-- dna.rs
     |-- harness.rs
     |-- galaxy.rs
+    |-- binary.rs
+    |-- brain.rs
+    |-- void.rs
+    |-- errors.rs
     `-- model.rs
 ```
 
@@ -231,6 +254,8 @@ FibU/
 - [x] Galaxy Model with black-hole compression and The End pack
 - [x] C/C++ base code model
 - [x] DNA/RNA enrichment, hashing, anti-duplication, internet data harness
+- [x] Brain (auto-collect, visual, vault), Endless Void + BlackSID loops
+- [x] Smart error dictionary + error sustain
 - [ ] GGUF tensor inference
 - [ ] Data-cloud remote sync
 - [ ] Galaxy WebGL / canvas visual front-end

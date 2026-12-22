@@ -1,0 +1,5 @@
+﻿# FibU contribution template - copy, edit, then run: fibu import tools\contribute-template.txt
+# Formats: DATA|<source>|<text>, RULE|<trigger>|<response>, PLANET|<text>. See docs/DATA_ENRICHMENT.md.
+DATA|your-name-here|replace this line with one true fact per line
+RULE|your trigger phrase|your exact response
+PLANET|keywords first because the first keyword becomes the star
