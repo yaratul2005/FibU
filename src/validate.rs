@@ -1,4 +1,4 @@
-﻿//! Validation engine — FibU accepts or denies incoming data by itself.
+//! Validation engine — FibU accepts or denies incoming data by itself.
 //!
 //! Every contributor input (data chunk, taught rule, galaxy planet, bulk
 //! import line) passes through here first. The verdict is deterministic
@@ -76,7 +76,7 @@ pub enum Contribution {
 }
 
 pub fn parse_contribution(line: &str) -> Option<Contribution> {
-    let line = line.trim();
+    let line = line.trim_start_matches('\u{FEFF}').trim();
     if line.is_empty() || line.starts_with('#') { return None; }
     let f: Vec<&str> = line.splitn(3, '|').collect();
     match f.first().copied() {
