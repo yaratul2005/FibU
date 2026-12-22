@@ -2,7 +2,7 @@
 
 **FibU is a standalone, self-aware LLM binary.** One executable. No server, no account, no required network. It runs locally, remembers across sessions, and can inspect its own state.
 
-> Status: v0.1 bootstrap. The standalone binary, persistent memory, and self-introspection loop work end to end today. GGUF tensor inference is the next milestone — the loader already validates GGUF files, and the bootstrap engine is deliberately honest that weights did not produce its text yet.
+> Status: v0.2 — core, Galaxy Model, and validation engine. The standalone binary, persistent memory, and self-introspection loop work end to end today. GGUF tensor inference is the next milestone — the loader already validates GGUF files, and the bootstrap engine is deliberately honest that weights did not produce its text yet.
 
 ## Quick start
 
@@ -51,6 +51,12 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layer design and roadma
 ## Galaxy Model
 
 FibU organizes data as a living galaxy — see [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). Bits (0/1) are the base; solar systems are dense topic clusters with chunks orbiting by relevance; the black hole is the compression sink. `fibu galaxy visual` renders it, `fibu galaxy add` extends it (Infinity while alive), `fibu galaxy mature` stops expansion before death, and `fibu galaxy end` runs the massive black-hole pack that defines **The End** — one immutable archive, verified with `fibu galaxy verify`. The same model exists as C/C++ base code in [native/](native/README.md).
+## Open source — help test it, help feed it
+
+FibU is built in the open, and the lead device cannot run heavy testing — **community testing is the test strategy**. If you can build FibU, you can move the project forward:
+
+- **Developers and testers:** follow [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — build steps, the community test protocol with exact commands and expected output, the enhancement guide, and the most-wanted work (GGUF inference, data-cloud sync, galaxy WebGL front-end, native C/C++ verification).
+- **Data contributors (no code needed):** follow [docs/DATA_ENRICHMENT.md](docs/DATA_ENRICHMENT.md) — submit facts, rules, and galaxy planets in the specified format, and **FibU itself accepts or denies each item** through its validation engine (`fibu validate`, `fibu import`), always with reasons. Start from [data/example.txt](data/example.txt).
 ## Contributing
 
 PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Help wanted most on GGUF inference, streaming output, and the goal/tool-use layer.

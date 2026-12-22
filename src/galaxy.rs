@@ -218,7 +218,9 @@ impl Galaxy {
             _ => {}
         }
         let text = text.trim();
-        if text.is_empty() { return Err("empty data".into()); }
+        if let crate::validate::Verdict::Deny(reasons) = crate::validate::validate_text(text) {
+            return Err(reasons.join("; "));
+        }
         let star = words(text).into_iter().next().unwrap_or_else(|| "core".to_string());
         let idx = match self.systems.iter().position(|s| s.star == star) {
             Some(i) => i,

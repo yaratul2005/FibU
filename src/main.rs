@@ -6,6 +6,7 @@ mod learn;
 mod memory;
 mod model;
 mod self_state;
+mod validate;
 
 use config::Config;
 use data::DataCloud;
@@ -84,6 +85,11 @@ fn handle_prompt(ctx: &mut Ctx, prompt: &str) -> String {
     // Explicit memory write bypasses the decision layer and feeds the data cloud.
     if let Some(rest) = p.strip_prefix("remember ") {
         let fact = rest.trim();
+        if let validate::Verdict::Deny(r) = validate::validate_text(fact) {
+            ctx.state.total_turns += 1;
+            ctx.state.save(&ctx.cfg.self_path);
+            return format!("DENIED ({})", r.join("; "));
+        }
         ctx.mem.remember(fact);
         ctx.data.add(fact, "memory");
         ctx.state.total_turns += 1;
@@ -129,6 +135,10 @@ fn teach_from_text(ctx: &mut Ctx, text: &str) -> String {
     let (trigger, response) = (parts.next().unwrap_or("").trim(), parts.next().unwrap_or("").trim());
     if trigger.is_empty() || response.is_empty() {
         return "usage: teach <trigger> => <response>".to_string();
+    }
+    match validate::validate_rule(trigger, response) {
+        validate::Verdict::Accept => {}
+        v => return v.describe(),
     }
     let id = ctx.learn.teach(trigger, response);
     ctx.data.add(response, "rule");
@@ -240,7 +250,12 @@ fn main() {
                 Some("add") => {
                     let text = args[3..].join(" ");
                     if text.trim().is_empty() { println!("usage: fibu data add <text...>"); }
-                    else { let id = ctx.data.add(&text, "user"); println!("added chunk #{id} to the data cloud"); }
+                    else {
+                        match validate::validate_text(&text) {
+                            validate::Verdict::Accept => { let id = ctx.data.add(&text, "user"); println!("ACCEPTED — added chunk #{id} to the data cloud"); }
+                            v => println!("{}", v.describe()),
+                        }
+                    }
                 }
                 Some("search") => {
                     let q = args[3..].join(" ");
@@ -257,7 +272,37 @@ fn main() {
                 _ => println!("usage: fibu data add|search|list|stats|sync"),
             }
         }
-        "memory" => {
+        "validate" => {
+            let text = args[2..].join(" ");
+            if text.trim().is_empty() { println!("usage: fibu validate <text...>"); } else { println!("{}", validate::validate_text(&text).describe()); }
+        }
+        "import" => {
+            let path = args.get(2).cloned().unwrap_or_default();
+            match std::fs::read_to_string(&path) {
+                Ok(body) => {
+                    let (mut ok, mut bad) = (0u32, 0u32);
+                    for (n, line) in body.lines().enumerate() {
+                        let Some(c) = validate::parse_contribution(line) else { continue };
+                        let verdict = match &c {
+                            validate::Contribution::Data { text, .. } => validate::validate_text(text),
+                            validate::Contribution::Rule { trigger, response } => validate::validate_rule(trigger, response),
+                            validate::Contribution::Planet { text } => validate::validate_text(text),
+                        };
+                        if !verdict.is_accept() { bad += 1; println!("line {}: {}", n + 1, verdict.describe()); continue; }
+                        match c {
+                            validate::Contribution::Data { source, text } => { ctx.data.add(&text, &source); }
+                            validate::Contribution::Rule { trigger, response } => { ctx.learn.teach(&trigger, &response); ctx.data.add(&response, "rule"); }
+                            validate::Contribution::Planet { text } => {
+                                if let Err(e) = ctx.galaxy.extend(&text) { bad += 1; println!("line {}: DENIED ({e})", n + 1); continue; }
+                            }
+                        }
+                        ok += 1;
+                    }
+                    println!("import complete: {ok} accepted, {bad} denied");
+                }
+                Err(e) => { eprintln!("error: cannot read {path}: {e}"); std::process::exit(2); }
+            }
+        }        "memory" => {
             if ctx.mem.entries.is_empty() { println!("memory is empty"); } else { for e in &ctx.mem.entries { println!("- {e}"); } }
         }
         "forget" => { ctx.mem.forget_all(); println!("memory cleared"); }

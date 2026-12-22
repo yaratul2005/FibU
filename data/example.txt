@@ -1,0 +1,9 @@
+﻿# Example FibU contribution file — format: docs/DATA_ENRICHMENT.md
+# Run: fibu import data/example.txt
+DATA|example|the capital of France is Paris
+DATA|example|water is made of hydrogen and oxygen
+DATA|example|Rust is a systems programming language focused on safety
+RULE|ping|pong
+RULE|capital of France|Paris
+PLANET|stars shine over the ocean at night
+PLANET|ocean waves carry old songs
