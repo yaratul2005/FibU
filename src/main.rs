@@ -1,3 +1,4 @@
+mod audio;
 mod binary;
 mod brain;
 mod config;
@@ -6,11 +7,14 @@ mod decision;
 mod dna;
 mod errors;
 mod galaxy;
+mod gpu;
 mod harness;
 mod learn;
 mod memory;
 mod model;
 mod self_state;
+mod speech;
+mod vision;
 mod validate;
 mod void;
 
@@ -91,6 +95,10 @@ fn print_help() {
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
     println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
     println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
+    println!("  fibu eye status|process|detect|live  Nebula Eye vision (PPM/PGM, kernels, motion)");
+    println!("  fibu gpu status|kernels          GPU framework (wgpu dependency contract, WGSL)");
+    println!("  fibu hear <file.wav>             Analyse audio (RMS, peak, voiced segments)");
+    println!("  fibu talk <text...> [--out wav]  Speech plan + tone-coded WAV");
     println!("  fibu memory | fibu forget       List or clear persistent memory");
     println!();
     println!("ENV: FIBU_MODEL FIBU_MEMORY FIBU_SELF FIBU_RULES FIBU_DATA FIBU_GALAXY FIBU_CLOUD_URL");
@@ -464,6 +472,102 @@ fn main() {
             match args.get(2).map(|s| s.as_str()) {
                 Some("diagnose") => println!("{}", errors::explain(&args[3..].join(" "))),
                 _ => println!("{}", ctx.errors.list()),
+            }
+        }
+        "eye" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("status") | None => println!("nebula eye: frames PPM/PGM (P6/P3/P5/P2), kernels grayscale|sobel|box_blur|threshold|frame_diff, live source = synthetic (camera backend is a future milestone)\n{}", gpu::status()),
+                Some("process") => {
+                    let (input, output) = (args.get(3).cloned().unwrap_or_default(), args.get(4).cloned().unwrap_or_default());
+                    let kernel = args.get(5).map(|s| s.as_str()).unwrap_or("grayscale");
+                    if input.is_empty() || output.is_empty() { println!("usage: fibu eye process <in.ppm> <out.pgm> [grayscale|sobel|blur|threshold]"); }
+                    else {
+                        match vision::read_ppm(std::path::Path::new(&input)) {
+                            Ok(f) => {
+                                let gray = vision::grayscale(&f);
+                                let plane = match kernel {
+                                    "sobel" => vision::sobel(&gray, f.width, f.height),
+                                    "blur" => vision::box_blur(&gray, f.width, f.height),
+                                    "threshold" => vision::threshold(&gray, 128),
+                                    _ => gray,
+                                };
+                                match vision::write_pgm(std::path::Path::new(&output), &plane, f.width, f.height) {
+                                    Ok(()) => println!("nebula eye: {kernel} {}x{} -> {output}", f.width, f.height),
+                                    Err(e) => { ctx.errors.record("vision", &e); println!("error: {e}"); }
+                                }
+                            }
+                            Err(e) => { ctx.errors.record("vision", &e); println!("error: {e}"); }
+                        }
+                    }
+                }
+                Some("detect") => {
+                    let (a, b) = (args.get(3).cloned().unwrap_or_default(), args.get(4).cloned().unwrap_or_default());
+                    match (vision::read_ppm(std::path::Path::new(&a)), vision::read_ppm(std::path::Path::new(&b))) {
+                        (Ok(fa), Ok(fb)) if fa.width == fb.width && fa.height == fb.height => {
+                            let diff = gpu::frame_diff(&fa, &fb);
+                            let r = vision::motion_report(&diff, 30, 0.01);
+                            let blobs = vision::blobs(&vision::threshold(&vision::grayscale(&fb), 200), fb.width, fb.height, 8);
+                            println!("nebula eye detect: changed {} px, mean change {:.2}, motion={} , {} bright blob(s)", r.changed_pixels, r.mean_change, r.motion, blobs.len());
+                        }
+                        (Err(e), _) | (_, Err(e)) => { ctx.errors.record("vision", &e); println!("error: {e}"); }
+                        _ => println!("error: frames must have equal size"),
+                    }
+                }
+                Some("live") => {
+                    let frames_n: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(5);
+                    println!("nebula eye LIVE (synthetic source, {} frames) - camera backend is a future milestone", frames_n);
+                    let mut prev: Option<Vec<u8>> = None;
+                    for i in 0..frames_n {
+                        let f = vision::synthetic_frame(i, 24, 12);
+                        let g = vision::grayscale(&f);
+                        let motion = match &prev {
+                            Some(p) => vision::motion_report(&vision::frame_diff(p, &g), 30, 0.01).motion,
+                            None => false,
+                        };
+                        let blobs = vision::blobs(&vision::threshold(&g, 200), 24, 12, 8);
+                        println!("  frame {i}: motion={} blobs={}", motion, blobs.len());
+                        prev = Some(g);
+                    }
+                }
+                _ => println!("usage: fibu eye status|process|detect|live"),
+            }
+        }
+        "gpu" => {
+            match args.get(2).map(|s| s.as_str()) {
+                Some("kernels") => { for k in gpu::Kernel::ALL { println!("{:<10} {}", k.name(), k.shader()); } }
+                _ => println!("{}", gpu::status()),
+            }
+        }
+        "hear" => {
+            let path = args.get(2).cloned().unwrap_or_default();
+            if path.is_empty() { println!("usage: fibu hear <file.wav>"); }
+            else {
+                match audio::read_wav(std::path::Path::new(&path)) {
+                    Ok(w) => println!("{}", speech::hear_report(&w)),
+                    Err(e) => { ctx.errors.record("audio", &e); println!("error: {e}"); }
+                }
+            }
+        }
+        "talk" => {
+            let mut out_path: Option<String> = None;
+            let mut words: Vec<String> = Vec::new();
+            let mut i = 2;
+            while i < args.len() {
+                if args[i] == "--out" { if let Some(v) = args.get(i + 1) { out_path = Some(v.clone()); } i += 2; }
+                else { words.push(args[i].clone()); i += 1; }
+            }
+            let text = words.join(" ");
+            if text.trim().is_empty() { println!("usage: fibu talk <text...> [--out file.wav]"); }
+            else {
+                let plan = speech::plan(&text);
+                println!("speech plan: {} word(s), ~{} ms (tone-coded framework rendering; neural voice is a future milestone)", plan.words.len(), plan.total_millis);
+                if let Some(out) = out_path {
+                    let wav = speech::talk_wav(&text, 16000);
+                    match audio::write_wav(std::path::Path::new(&out), &wav) {
+                        Ok(()) => println!("talk wav written: {out} ({} samples at {} Hz)", wav.samples.len(), wav.sample_rate),
+                        Err(e) => { ctx.errors.record("audio", &e); println!("error: {e}"); }
+                    }
+                }
             }
         }
         "validate" => {

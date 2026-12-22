@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.4.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/version-0.5.0-1d6f5f?style=flat-square" alt="Version 0.2.0">
   <img src="https://img.shields.io/badge/language-Rust-d9a441?style=flat-square" alt="Rust">
   <img src="https://img.shields.io/badge/base%20model-C%20%2F%20C%2B%2B-405149?style=flat-square" alt="C and C++ base model">
   <img src="https://img.shields.io/badge/license-MIT-1d6f5f?style=flat-square" alt="MIT License">
@@ -16,7 +16,7 @@
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
 
-> **Current status:** v0.4. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
+> **Current status:** v0.5. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
 
 ---
 
@@ -44,6 +44,8 @@ FibU is an open experiment in building a small AI system that behaves like a liv
 - **Explainable decisions** — `fibu decide` prints the score trace behind rule, data, memory, or bootstrap answers.
 - **Validation before storage** — contributor data is accepted or denied by rules R1–R6, with reasons.
 - **Galaxy memory model** — data becomes dense solar systems, then black-hole compression, then a final immutable **The End** pack.
+
+Sensory frameworks (Nebula Eye vision, GPU contract with WGSL kernels, speech and sound) are defined in [docs/NEBULA_EYE.md](docs/NEBULA_EYE.md).
 
 ## Quick Start
 
@@ -73,7 +75,7 @@ Run the test suite:
 cargo test --release
 ```
 
-At the time of writing, the suite contains 31 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, the Endless Void hunger loop with BlackSID counters, error sustain, the vault cipher, the pure binary toolkit, and the full galaxy lifecycle.
+At the time of writing, the suite contains 39 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, the Endless Void hunger loop with BlackSID counters, error sustain, the vault cipher, the pure binary toolkit, the Nebula Eye vision/GPU/speech frameworks, and the full galaxy lifecycle.
 
 Full algorithmic definitions, datapaths, and the compression spec live in [docs/ALGORITHMS_AND_DATAPATHS.md](docs/ALGORITHMS_AND_DATAPATHS.md).
 
@@ -96,6 +98,9 @@ FibU is layered so every behaviour can be inspected from the terminal.
 | Endless Void | `src/void.rs` | Hunger loop, BlackSID cycles, bounded crawl |
 | Errors | `src/errors.rs` | Problem dictionary + error sustain log |
 | Binary | `src/binary.rs` | Pure binary toolkit (text <-> bits, hex)
+| Nebula Eye | `src/vision.rs` | Image algorithms, motion, blobs, PPM/PGM |
+| GPU | `src/gpu.rs` | Backend trait, kernels, wgpu dependency contract |
+| Speech/Audio | `src/speech.rs`, `src/audio.rs` | Talk plans, tone WAV, hear analysis (RMS/VAD)
 | Model | `src/model.rs` | GGUF validation and bootstrap engine |
 
 A normal prompt flows like this:
@@ -152,6 +157,9 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu vault lock/unlock` | Vault encryption for knowledge chunks |
 | `fibu errors [diagnose]` | Problem dictionary + sustained errors |
 | `fibu binary encode/decode` | Pure binary conversion toolkit |
+| `fibu eye ...` | Nebula Eye: process, detect, live (synthetic source) |
+| `fibu gpu status/kernels` | GPU framework and WGSL kernel registry |
+| `fibu hear <wav>` / `fibu talk` | Audio analysis / speech plan + tone WAV
 | `fibu import <file>` | Import `DATA` / `RULE` / `PLANET` lines |
 | `fibu galaxy visual` | Render the galaxy as terminal text |
 | `fibu galaxy end` | Create The End pack |
@@ -218,6 +226,7 @@ FibU/
 |   |-- DATA_ENRICHMENT.md
 |   |-- GALAXY_MODEL.md
 |   |-- ALGORITHMS_AND_DATAPATHS.md
+|   |-- NEBULA_EYE.md
 |   `-- assets/banner.svg
 |-- native/
 |   |-- include/galaxy.h
@@ -241,6 +250,10 @@ FibU/
     |-- brain.rs
     |-- void.rs
     |-- errors.rs
+    |-- vision.rs
+    |-- gpu.rs
+    |-- audio.rs
+    |-- speech.rs
     `-- model.rs
 ```
 
@@ -256,6 +269,7 @@ FibU/
 - [x] DNA/RNA enrichment, hashing, anti-duplication, internet data harness
 - [x] Brain (auto-collect, visual, vault), Endless Void + BlackSID loops
 - [x] Smart error dictionary + error sustain
+- [x] Nebula Eye base frameworks (vision, GPU contract, speech/sound)
 - [ ] GGUF tensor inference
 - [ ] Data-cloud remote sync
 - [ ] Galaxy WebGL / canvas visual front-end
