@@ -569,6 +569,61 @@ fn update(cfg: &Config) -> Result<(usize, String), String> {
     }
     Ok((added, state.snapshot(&data)))
 }
+
+pub(crate) fn terminal_galaxies(
+    cfg: &Config,
+) -> Result<(Vec<crate::terminal_space::Galaxy>, usize), String> {
+    use crate::terminal_space::{Galaxy, Planet, SolarSystem};
+    let p = path();
+    let _lock = Lock::acquire(&p)?;
+    let mut state = Cosmos::load(&p)?;
+    let data = DataCloud::load(&cfg.data_path);
+    if state.sync(&data)? > 0 {
+        state.save(&p)?;
+    }
+    let chunks: HashMap<_, _> = data.chunks.iter().map(|c| (c.id, c)).collect();
+    let mut planets_by_group: HashMap<(u64, u8), Vec<Planet>> = HashMap::new();
+    for p in state.particles.iter().filter(|p| p.status == "active") {
+        if let Some(c) = chunks.get(&p.id) {
+            planets_by_group
+                .entry((p.epoch, p.slot))
+                .or_default()
+                .push(Planet {
+                    key: format!("text:{}", p.id),
+                    kind: "text",
+                    label: c.text.clone(),
+                    source: c.source.clone(),
+                    dynamic: c.tags.iter().any(|t| {
+                        t.eq_ignore_ascii_case("dynamic") || t.eq_ignore_ascii_case("live")
+                    }) || c.source.starts_with("live:")
+                        || c.source.starts_with("dynamic:"),
+                });
+        }
+    }
+    let mut galaxies: Vec<Galaxy> = Vec::new();
+    for group in &state.groups {
+        let planets = planets_by_group
+            .remove(&(group.epoch, group.slot))
+            .unwrap_or_default();
+        if planets.is_empty() {
+            continue;
+        }
+        if !galaxies.iter().any(|g| g.key == group.epoch) {
+            galaxies.push(Galaxy {
+                key: group.epoch,
+                name: format!("Formation {}", group.epoch),
+                systems: Vec::new(),
+            });
+        }
+        let galaxy = galaxies.iter_mut().find(|g| g.key == group.epoch).unwrap();
+        galaxy.systems.push(SolarSystem {
+            key: format!("{}:{}", group.epoch, group.slot),
+            name: group.topic.clone(),
+            planets,
+        });
+    }
+    Ok((galaxies, state.holes.len()))
+}
 fn change(cfg: &Config, id: u64, action: &str, reason: &str) -> Result<(), String> {
     let p = path();
     let _lock = Lock::acquire(&p)?;

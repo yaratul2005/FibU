@@ -16,6 +16,8 @@ The optional [Knowledge Cosmos](docs/COSMOS.md) adds an animated webview, intern
 
 The optional [Mind Cortex](docs/MIND_CORTEX.md) collects text, images, video and audio with continuous workers and a shared Uni-Mind index.
 
+The [Terminal Universe](docs/TERMINAL_UNIVERSE.md) displays this knowledge as a full-screen, zoomable binary vortex.
+
 **FibU is a standalone artificial-life research playground.** One executable. No server. No account. No required network. It runs locally, remembers across sessions, learns explicit rules, stores knowledge in a local data cloud, organizes data as a living galaxy, and can inspect its own state.
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)

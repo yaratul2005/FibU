@@ -31,6 +31,7 @@ mod retrieval_bench;
 mod research;
 mod self_state;
 mod speech;
+mod terminal_space;
 mod tensor;
 mod tokenizer;
 mod vision;
@@ -127,6 +128,7 @@ fn print_help() {
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
     println!("  fibu life status|pause|resume|run|evaluate|recall|feedback  Persistent heartbeat and retrieval learning");
     println!("  fibu cosmos sync|seed|explore|serve|export|flag|restore  Knowledge galaxies");
+    println!("  fibu space [--once] [--fps N]  Full-screen binary universe");
     println!("  fibu cortex run|status|watch|review|rate|accept|ingest|show|export  Continuous multimodal collection");
     println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
     println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
@@ -382,6 +384,14 @@ fn main() {
     }
 
     let cfg = Config::load(model_arg);
+    if cmd == "space" || (cmd == "cosmos" && args.get(2).is_some_and(|s| s == "terminal")) {
+        let start = if cmd == "space" { 2 } else { 3 };
+        if let Err(error) = terminal_space::command(&cfg, &args[start..]) {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+        return;
+    }
     if cmd == "cortex" {
         if let Err(error) = cortex::command(&cfg, &args[2..]) {
             eprintln!("error: {error}");

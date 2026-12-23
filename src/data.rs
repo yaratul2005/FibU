@@ -69,7 +69,15 @@ impl DataCloud {
         let body = self.chunks.iter()
             .map(|c| format!("{}|{}|{}|{}", c.id, esc(&c.source), c.tags.iter().map(|t| esc(t)).collect::<Vec<_>>().join(","), esc(&c.text)))
             .collect::<Vec<_>>().join("\n");
-        let _ = fs::write(&self.path, body);
+        if self.path.is_empty() { return; }
+        // Readers such as the terminal universe must see a complete snapshot.
+        let mut tmp = std::ffi::OsString::from(&self.path);
+        tmp.push(format!(".{}.tmp", std::process::id()));
+        let tmp = std::path::PathBuf::from(tmp);
+        if let Err(error) = fs::write(&tmp, body).and_then(|_| fs::rename(&tmp, &self.path)) {
+            let _ = fs::remove_file(&tmp);
+            eprintln!("data cloud save failed: {error}");
+        }
     }
 
     /// RNA anti-duplication result for add_checked.

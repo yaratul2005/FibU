@@ -68,6 +68,57 @@ fn root() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| "fibu-cortex".into())
 }
+
+pub(crate) fn terminal_galaxy() -> Result<Option<crate::terminal_space::Galaxy>, String> {
+    use crate::terminal_space::{Galaxy, Planet, SolarSystem};
+    let root = root();
+    if !root.join("index.tsv").exists() {
+        return Ok(None);
+    }
+    let mind = UniMind::open(&root)?;
+    let mut systems = Vec::new();
+    for kind in [Kind::Image, Kind::Video, Kind::Audio] {
+        let planets: Vec<_> = mind
+            .records
+            .iter()
+            .filter(|r| r.kind == kind && r.status == "accepted")
+            .map(|r| Planet {
+                key: format!("media:{}", r.hash),
+                kind: kind.name(),
+                label: r.title.clone(),
+                source: r.source.clone(),
+                dynamic: matches!(kind, Kind::Video | Kind::Audio),
+            })
+            .collect();
+        if !planets.is_empty() {
+            systems.push(SolarSystem {
+                key: format!("media:{}", kind.name()),
+                name: kind.name().into(),
+                planets,
+            });
+        }
+    }
+    Ok((!systems.is_empty()).then_some(Galaxy {
+        key: u64::MAX,
+        name: "Cortex media".into(),
+        systems,
+    }))
+}
+pub(crate) fn terminal_activity() -> usize {
+    let root = root();
+    if !running(&root) {
+        return 0;
+    }
+    fs::read_to_string(root.join("workers.tsv"))
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| {
+            line.split('|')
+                .nth(2)
+                .is_some_and(|phase| phase != "finished")
+        })
+        .count()
+}
 fn lock<T>(m: &Mutex<T>) -> Result<MutexGuard<'_, T>, String> {
     m.lock().map_err(|_| "worker state poisoned".into())
 }

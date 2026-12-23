@@ -8,6 +8,7 @@ fibu-self.txt
 fibu-rules.txt
 fibu-rules.txt.obs
 fibu-data.txt
+fibu-data.txt.*.tmp
 fibu-galaxy.txt
 fibu-galaxy.end
 fibu-harness.txt
