@@ -62,7 +62,32 @@ stored chunks themselves. These results do not measure performance on
 independent user questions. Online trials can also sample different
 documents for each strategy, so use the paired evaluation when comparing them.
 
-This first engine does not fetch web pages, run arbitrary programs, change
+## Feedback on real questions
+
+Use your own question and identify a relevant stored chunk by its ID.
+
+```sh
+./target/release/fibu life recall "What is the atmosphere of Mars?"
+./target/release/fibu life feedback 1 "What is the atmosphere of Mars?"
+./target/release/fibu life status
+```
+
+Choose the ID of a chunk you judge relevant, even if it did not appear in
+the results. Add chunks with `fibu data add` if needed. Feedback compares
+BM25 and keyword search on the same question and records reciprocal rank
+at 3 for the labeled chunk. After three labels, recall uses keyword search
+if its score exceeds BM25. Ties and fewer labels use BM25. The ordinary
+`ask` and `chat` commands retain their existing behavior.
+
+Feedback is separate from synthetic heartbeat experiments. Recent duplicate
+question and chunk pairs are rejected using a bounded history of 256
+fingerprints. Questions are not stored as text in the life state. Labels
+measure agreement with your relevance judgments. Evaluate on new questions
+before drawing conclusions about general retrieval quality.
+
+Version 1 and 2 life files migrate when next saved.
+
+The engine does not fetch web pages, run arbitrary programs, change
 hardware settings, train a language model, or modify source code. It does
 not implement a continuously running background service. Use the bounded
 run command to control execution.

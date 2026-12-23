@@ -1,5 +1,6 @@
 //! Model-independent, persistent heartbeat for FibU.
 //! Each tick performs at most one local observation or retrieval experiment.
+use crate::life_feedback::Feedback;
 use crate::life_learning::Learning;
 use crate::{
     config::Config, data::DataCloud, galaxy::Galaxy, learn::RuleEngine, memory::Memory,
@@ -58,6 +59,7 @@ struct Life {
     last_hit: Option<bool>,
     updated: u64,
     learning: Learning,
+    feedback: Feedback,
 }
 
 impl Default for Life {
@@ -79,19 +81,21 @@ impl Default for Life {
             last_hit: None,
             updated: 0,
             learning: Learning::default(),
+            feedback: Feedback::default(),
         }
     }
 }
 
 impl Life {
     fn encode(&self) -> String {
-        let mut body = format!("version=2\nticks={}\npaused={}\nenergy={}\ncuriosity={}\nmood={}\nobservations={}\nexperiments={}\nsuccesses={}\nrests={}\nreflections={}\ncursor={}\ninventory={},{},{},{},{}\naction={}\nlast_hit={}\nupdated={}\n",
+        let mut body = format!("version=3\nticks={}\npaused={}\nenergy={}\ncuriosity={}\nmood={}\nobservations={}\nexperiments={}\nsuccesses={}\nrests={}\nreflections={}\ncursor={}\ninventory={},{},{},{},{}\naction={}\nlast_hit={}\nupdated={}\n",
             self.ticks, self.paused, self.energy, self.curiosity, self.mood,
             self.observations, self.experiments, self.successes, self.rests, self.reflections,
             self.cursor, self.inventory[0], self.inventory[1], self.inventory[2],
             self.inventory[3], self.inventory[4], self.action.name(),
             self.last_hit.map(|v| if v { "hit" } else { "miss" }).unwrap_or("none"), self.updated);
         body.push_str(&format!("learning={}\n", self.learning.encode()));
+        body.push_str(&format!("feedback={}\n", self.feedback.encode()));
         body
     }
 
@@ -112,13 +116,18 @@ impl Life {
                 .map_err(|_| format!("invalid life field {key}"))
         };
         let version = field("version")?;
-        if version != "1" && version != "2" {
+        if version != "1" && version != "2" && version != "3" {
             return Err("unsupported life state version".into());
         }
         let learning = if version == "1" {
             Learning::default()
         } else {
             Learning::decode(field("learning")?)?
+        };
+        let feedback = if version == "3" {
+            Feedback::decode(field("feedback")?)?
+        } else {
+            Feedback::default()
         };
         let inventory: Vec<u64> = field("inventory")?
             .split(',')
@@ -160,6 +169,7 @@ impl Life {
             last_hit,
             updated: number("updated")?,
             learning,
+            feedback,
         })
     }
 
@@ -192,10 +202,10 @@ impl Life {
     }
 
     fn status(&self) -> String {
-        format!("life: {} · ticks {} · energy {}/100 · curiosity {}/100 · simulated mood {}/100\n  observations {} · experiments {} ({} hits) · rests {} · reflections {}\n  inventory [data,rules,memory,planets,void]={:?} · last {} · updated unix {}\n  {}",
+        format!("life: {} · ticks {} · energy {}/100 · curiosity {}/100 · simulated mood {}/100\n  observations {} · experiments {} ({} hits) · rests {} · reflections {}\n  inventory [data,rules,memory,planets,void]={:?} · last {} · updated unix {}\n  {}\n  {}",
             if self.paused { "paused" } else { "ready" }, self.ticks, self.energy, self.curiosity,
             self.mood, self.observations, self.experiments, self.successes, self.rests,
-            self.reflections, self.inventory, self.action.name(), self.updated, self.learning.report())
+            self.reflections, self.inventory, self.action.name(), self.updated, self.learning.report(), self.feedback.report())
     }
 
     fn tick(&mut self, inventory: [u64; 5], data: &DataCloud) -> String {
@@ -311,6 +321,20 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
     let path = Path::new(&cfg.life_path);
     match args.first().map(String::as_str).unwrap_or("status") {
         "status" if args.len() <= 1 => println!("{}", Life::load(path)?.status()),
+        "recall" if args.len() >= 2 => {
+            let question = args[1..].join(" ");
+            let life = Life::load(path)?;
+            println!("{}", life.feedback.recall(&DataCloud::load(&cfg.data_path), &question));
+        }
+        "feedback" if args.len() >= 3 => {
+            let id = args[1].trim_start_matches('#').parse::<u64>().map_err(|_| "invalid chunk id")?;
+            let question = args[2..].join(" ");
+            let _lock = Lock::acquire(path)?;
+            let mut life = Life::load(path)?;
+            let report = life.feedback.record(&DataCloud::load(&cfg.data_path), id, &question)?;
+            life.save(path)?;
+            println!("{report}");
+        }
         "evaluate" => {
             let limit = match &args[1..] {
                 [] => 100,
@@ -361,7 +385,7 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
                 if tick + 1 < ticks { std::thread::sleep(std::time::Duration::from_millis(interval)); }
             }
         }
-        _ => return Err("usage: fibu life status | pause | resume | evaluate [--limit N] | run [--ticks 1..1000] [--interval-ms 0..60000]".into()),
+        _ => return Err("usage: fibu life status | pause | resume | recall <question> | feedback <chunk-id> <question> | evaluate [--limit N] | run [--ticks 1..1000] [--interval-ms 0..60000]".into()),
     }
     Ok(())
 }
@@ -440,7 +464,7 @@ mod tests {
         };
         let old = life
             .encode()
-            .replace("version=2", "version=1")
+            .replace("version=3", "version=1")
             .lines()
             .filter(|line| !line.starts_with("learning="))
             .collect::<Vec<_>>()
@@ -449,7 +473,24 @@ mod tests {
         assert_eq!(restored.ticks, 12);
         assert_eq!(restored.experiments, 5);
         assert_eq!(restored.learning.trials, [0, 0]);
-        assert!(restored.encode().starts_with("version=2"));
+        assert!(restored.encode().starts_with("version=3"));
+    }
+
+    #[test]
+    fn version_two_preserves_synthetic_learning() {
+        let mut life = Life::default();
+        life.learning
+            .record(crate::life_learning::Strategy::Spread, Some(1));
+        let old = life
+            .encode()
+            .replace("version=3", "version=2")
+            .lines()
+            .filter(|line| !line.starts_with("feedback="))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let restored = Life::decode(&old).unwrap();
+        assert_eq!(restored.learning.trials, [0, 1]);
+        assert_eq!(restored.feedback.labels, 0);
     }
 
     #[test]

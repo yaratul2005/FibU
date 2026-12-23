@@ -76,6 +76,8 @@ FibU's [life engine](docs/LIFE_ENGINE.md) runs a persistent heartbeat on a
 CPU without a language model. It observes local state, tests retrieval,
 and adjusts simulated energy, curiosity and mood. These variables guide
 its next action. The engine currently runs bounded sessions.
+Use `fibu life recall` and `fibu life feedback` to evaluate retrieval on
+your own questions and retain relevance judgments.
 
 ```bash
 ./target/release/fibu life run --ticks 10 --interval-ms 1000

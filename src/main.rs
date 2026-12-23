@@ -16,6 +16,7 @@ mod hardware;
 mod harness;
 mod learn;
 mod life;
+mod life_feedback;
 mod life_learning;
 mod llama;
 mod memory;
@@ -120,7 +121,7 @@ fn print_help() {
     println!("  fibu brain                      Brain status (auto-collect, visual, vault, errors)");
     println!("  fibu vault lock|unlock          Seal / open knowledge (FIBU_VAULT_KEY)");
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
-    println!("  fibu life status|pause|resume|run|evaluate  Persistent heartbeat and retrieval learning");
+    println!("  fibu life status|pause|resume|run|evaluate|recall|feedback  Persistent heartbeat and retrieval learning");
     println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
     println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
     println!("  fibu universe [calibrate]        Universe state, power, unlock stage");
