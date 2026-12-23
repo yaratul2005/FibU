@@ -8,7 +8,7 @@ use crate::{
 use std::io::Read;
 use std::process::{Command, Stdio};
 
-const MAX_BYTES: u64 = 1_048_576;
+const MAX_BYTES: u64 = 2_097_152;
 const REFRESH_SECONDS: u64 = 3600;
 const RETRY_SECONDS: u64 = 60;
 const MAX_CHUNKS: usize = 12;
@@ -21,7 +21,7 @@ pub fn valid_url(url: &str) -> bool {
     !host.is_empty() && !host.contains('@') && !url.chars().any(char::is_whitespace)
 }
 
-fn fetch(url: &str) -> Result<String, String> {
+pub(crate) fn fetch(url: &str) -> Result<String, String> {
     if !valid_url(url) {
         return Err("expected an HTTPS URL".into());
     }
@@ -31,10 +31,12 @@ fn fetch(url: &str) -> Result<String, String> {
             "-q",
             "--fail",
             "--silent",
+            "--user-agent",
+            "FibU/0.7 (https://github.com/yaratul2005/FibU)",
             "--max-time",
             "20",
             "--max-filesize",
-            "1048576",
+            "2097152",
             "--proto",
             "=https",
             "--write-out",
@@ -85,7 +87,7 @@ fn fetch(url: &str) -> Result<String, String> {
 }
 
 /// Split text into short chunks while preserving source attribution.
-fn chunks(body: &str) -> Vec<String> {
+pub(crate) fn chunks(body: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut current = String::new();
     let mut chars = 0;
@@ -111,7 +113,7 @@ fn chunks(body: &str) -> Vec<String> {
     out
 }
 
-fn ingest(pieces: &[String], url: &str, data: &mut DataCloud) -> (usize, usize, usize) {
+pub(crate) fn ingest(pieces: &[String], url: &str, data: &mut DataCloud) -> (usize, usize, usize) {
     let (mut added, mut duplicate, mut denied) = (0, 0, 0);
     for chunk in pieces {
         if !validate::validate_text(chunk).is_accept() {

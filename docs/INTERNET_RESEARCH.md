@@ -34,7 +34,7 @@ Previously stored chunks remain in the data cloud.
 
 ## Scope
 
-The current runner accepts UTF-8 plain text over HTTPS, up to 1 MiB per
+The current runner accepts UTF-8 text over HTTPS, up to 2 MiB per
 response. Requests time out after 20 seconds. Redirects and HTML pages are
 not ingested. Each accepted chunk carries the source URL. Existing validation
 and duplicate checks run before storage. `harness run` also processes one

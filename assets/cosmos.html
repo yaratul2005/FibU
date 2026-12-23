@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FibU · Knowledge Cosmos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e19;color:#e6edf8;font:15px system-ui,sans-serif}
+header{padding:22px 26px 14px;border-bottom:1px solid #263247;background:#101a2b}
+.eyebrow{font-size:11px;letter-spacing:.2em;color:#6de4dc;text-transform:uppercase}
+h1{font-size:clamp(26px,5vw,44px);margin:4px 0}p{line-height:1.5;margin:7px 0;color:#adbed3}
+main{max-width:1500px;margin:auto;padding:16px 20px}button,select{font:inherit;color:inherit;background:#162439;border:1px solid #354963;border-radius:9px;padding:8px 12px;cursor:pointer}
+button:hover,button:focus-visible,select:focus-visible{border-color:#6de4dc;outline-color:#6de4dc}
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.stage{position:relative;border:1px solid #263b56;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at center,#15233b,#080e19 70%)}
+canvas{display:block;width:100%;height:clamp(340px,58vw,650px);touch-action:none}
+.overlay{position:absolute;left:16px;top:12px;pointer-events:none;color:#9db4ce;font-size:12px}
+.cards{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.cards button[aria-pressed=true]{border-color:#6de4dc;background:#19394a}
+.panel{border:1px solid #263b56;background:#101a2b;border-radius:14px;padding:16px;margin-top:12px;overflow-wrap:anywhere}
+h2{font-size:20px;margin:0 0 7px}.muted{color:#91a7c1;font-size:13px}.tag{color:#6de4dc}
+#details{white-space:pre-wrap}.entry{border-top:1px solid #263247;padding:10px 0}.entry p{margin:3px 0}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="eyebrow">FibU · Knowledge observatory</div><h1>Knowledge Cosmos</h1><p id="identity"></p></header>
+<main>
+<div class="toolbar"><label for="epoch">Formation</label><select id="epoch"></select><button id="overview">Cosmos view</button><button id="motion">Pause motion</button><span id="connection" class="muted"></span></div>
+<div class="stage"><canvas id="sky" aria-label="Animated knowledge galaxies"></canvas><div id="hint" class="overlay"></div></div>
+<div id="cards" class="cards" aria-label="Choose a galaxy"></div>
+<section class="panel"><h2 id="title">Cosmos</h2><p id="description"></p><div id="details"></div></section>
+<section class="panel"><h2>Review queue</h2><p class="muted">Flagged material remains recoverable. Review evidence before restoring or rejecting a claim.</p><div id="review"></div></section>
+</main>
+<script>
+const live = __FIBU_LIVE__;
+let state = __FIBU_SNAPSHOT__;
+const el = id => document.getElementById(id);
+const canvas = el('sky'), ctx = canvas.getContext('2d');
+let epoch = Math.max(1,...state.galaxies.map(g=>g.epoch)), selected = 0, moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let w = 0, h = 0, tick = 0, hits = [], particleHits = [];
+const colors = ['#69e8e0','#ffbe77','#a59cff','#78b7ff','#ff82ae','#9fe483','#f1db86','#c299f9','#6fdaff','#f5a889'];
+function random(seed) {
+  let x = (seed | 0) ^ 0x6d2b79f5;
+  x = Math.imul(x ^ x >>> 15, 1 | x);
+  x ^= x + Math.imul(x ^ x >>> 7, 61 | x);
+  return ((x ^ x >>> 14) >>> 0) / 4294967296;
+}
+function resize() {
+  const box = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  w = box.width; h = box.height;
+  canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+new ResizeObserver(resize).observe(canvas);
+function dot(x,y,r,color,alpha) {
+  ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x,y,Math.max(.3,r),0,Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+}
+function label(text,x,y,color) {
+  ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = color; ctx.fillText(text,x,y);
+}
+function galaxy(g,x,y,r,detail) {
+  r *= .64 + .36*(1-Math.exp(-g.count/60));
+  const color = colors[(g.slot-1)%10], count = detail ? Math.min(2600,180+g.count*3) : Math.min(280,55+Math.sqrt(g.count)*12);
+  const spin = tick*.0008 + g.slot*.5;
+  const glow = ctx.createRadialGradient(x,y,0,x,y,r*.65);
+  glow.addColorStop(0,color+'77'); glow.addColorStop(.35,color+'25'); glow.addColorStop(1,color+'00');
+  ctx.fillStyle = glow; ctx.fillRect(x-r,y-r,r*2,r*2);
+  for(let i=0;i<count;i++){
+    const t = Math.pow(random(i*71+g.slot*997),.65);
+    const arm = (i%3)*Math.PI*2/3;
+    const a = arm + t*7 + spin + (random(i*13+33)-.5)*.6;
+    const px = x+Math.cos(a)*r*t, py = y+Math.sin(a)*r*t*.58;
+    const size = detail ? 1+random(i*23)*1.8 : .6+random(i*23)*1.1;
+    dot(px,py,size,i%7===0?'#ffffff':color,.45+random(i*17)*.55);
+    if(detail && i < g.items.length) particleHits.push({x:px,y:py,item:g.items[i]});
+  }
+  dot(x,y,detail?5:2,'#ffffff',.95);
+  if(detail) {
+    ctx.strokeStyle=color+'88';ctx.lineWidth=1;
+    for(let j=0;j<3;j++){
+      ctx.beginPath();ctx.ellipse(x,y,15+j*7,5+j*3,j*Math.PI/3,0,Math.PI*2);ctx.stroke();
+    }
+  }
+}
+function hole(x,y,r) {
+  for(let i=0;i<110;i++){
+    const a=i*.23+tick*.0015, d=r*(.85+random(i*43)*.55);
+    dot(x+Math.cos(a)*d,y+Math.sin(a)*d*.45,1+random(i*5)*2,i%3?'#ff9455':'#ffe4a2',.85);
+  }
+  dot(x,y,r*.65,'#03050b',1);
+  ctx.strokeStyle='#ffba78'; ctx.lineWidth=1.5; ctx.beginPath();ctx.arc(x,y,r*.66,0,Math.PI*2);ctx.stroke();
+}
+function current() { return state.galaxies.filter(g=>g.epoch===epoch); }
+function frame() {
+  if(moving) tick++;
+  ctx.clearRect(0,0,w,h); hits=[]; particleHits=[];
+  for(let i=0;i<160;i++) dot(random(i*127+9)*w,random(i*271+6)*h,.5+random(i*43), '#c7dcff',.22+random(i*7)*.45);
+  const groups=current(), g=groups.find(v=>v.slot===selected);
+  if(selected===0){
+    const cols = w<540 ? 3 : 4, rows = Math.ceil(11/cols), cw=w/cols, ch=(h-38)/rows;
+    for(let i=0;i<11;i++){
+      const x=(i%cols+.5)*cw, y=24+(Math.floor(i/cols)+.44)*ch, r=Math.min(cw*.38,ch*.36);
+      const group=groups.find(v=>v.slot===i+1);
+      if(i===10) { hole(x,y,r*.72); label('11 · Black hole',x,y+r*.75+13,'#ffbc87'); }
+      else if(group) { galaxy(group,x,y,r,false); label((i+1)+' · '+group.topic,x,y+r*.7+13,'#d7e5f5'); }
+      else { ctx.strokeStyle='#34445b';ctx.beginPath();ctx.arc(x,y,r*.48,0,Math.PI*2);ctx.stroke();label((i+1)+' · forming',x,y+r*.7+13,'#71849e'); }
+      hits.push({x,y,r:Math.min(cw*.48,ch*.48),slot:i+1});
+    }
+  } else if(selected===11) { hole(w/2,h/2,Math.min(w,h)*.21); }
+  else if(g) { galaxy(g,w/2,h/2,Math.min(w*.43,h*.7),true); }
+  requestAnimationFrame(frame);
+}
+function writeEntry(parent,heading,body) {
+  const div=document.createElement('div');div.className='entry';
+  const b=document.createElement('strong');b.textContent=heading;div.append(b);
+  const p=document.createElement('p');p.textContent=body;div.append(p);parent.append(div);
+}
+function select(slot) { selected=slot; render(); }
+function render() {
+  el('identity').textContent=state.identity+' · Creator: '+state.creator+' · '+state.total+' indexed particles';
+  const epochs=[...new Set(state.galaxies.map(g=>g.epoch))];if(!epochs.length) epochs.push(1);
+  if(!epochs.includes(epoch)) epoch=epochs[epochs.length-1];
+  const picker=el('epoch');picker.replaceChildren();
+  for(const n of epochs){const o=document.createElement('option');o.value=n;o.textContent='Formation '+n;picker.append(o);}picker.value=epoch;
+  const cards=el('cards');cards.replaceChildren();
+  for(const g of current()){
+    const b=document.createElement('button');b.textContent=g.slot+' · '+g.topic+' ('+g.count+')';
+    b.setAttribute('aria-pressed',String(selected===g.slot));b.onclick=()=>select(g.slot);cards.append(b);
+  }
+  const bh=document.createElement('button');bh.textContent='11 · Black hole';bh.setAttribute('aria-pressed',String(selected===11));bh.onclick=()=>select(11);cards.append(bh);
+  const d=el('details');d.replaceChildren();
+  const g=current().find(v=>v.slot===selected);
+  if(selected===11){
+    el('title').textContent='Black hole · reversible quarantine';
+    const event=state.blackholes.find(v=>v.epoch===epoch);
+    el('description').textContent=event?'Formation closed at Unix '+event.created+'. '+event.count+' pending particles quarantined.':'The eleventh position is reserved for review when ten galaxies have formed.';
+  } else if(g){
+    el('title').textContent=g.topic+' galaxy';
+    el('description').textContent=g.count+' active particles · showing up to 1,000 in the detail list. Select a particle in the sky to inspect it.';
+    for(const item of g.items.slice(0,30)) writeEntry(d,'Particle #'+item.id,item.text+' · Source: '+item.source);
+  } else {el('title').textContent='Formation '+epoch;el('description').textContent='Select a galaxy to explore its particles. New knowledge increases its size and density.';}
+  const review=el('review');review.replaceChildren();
+  if(!state.review.length) review.textContent='No flagged particles.';
+  for(const item of state.review.slice(0,100)) writeEntry(review,'#'+item.id+' · '+item.status,item.reason+' · '+item.text+' · Source: '+item.source);
+  el('hint').textContent=selected===0?'Select a galaxy or the black hole':selected===11?'Review and quarantine':'Select a particle to inspect';
+}
+canvas.addEventListener('click',e=>{
+  const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
+  if(selected===0){const v=hits.find(a=>Math.hypot(a.x-x,a.y-y)<a.r);if(v)select(v.slot);}
+  else {const v=particleHits.find(a=>Math.hypot(a.x-x,a.y-y)<7);if(v){const d=el('details');d.replaceChildren();writeEntry(d,'Particle #'+v.item.id,v.item.text+' · Source: '+v.item.source);}}
+});
+el('epoch').onchange=e=>{epoch=Number(e.target.value);select(0);};
+el('overview').onclick=()=>select(0);
+el('motion').onclick=()=>{moving=!moving;el('motion').textContent=moving?'Pause motion':'Resume motion';};
+el('motion').textContent=moving?'Pause motion':'Resume motion';
+el('connection').textContent=live?'Live · refresh every 10s':'Static snapshot';
+if(live) setInterval(async()=>{
+  try{const r=await fetch('/state');if(!r.ok)throw Error();const latest=Math.max(1,...state.galaxies.map(g=>g.epoch));state=await r.json();if(epoch===latest&&selected===0)epoch=Math.max(1,...state.galaxies.map(g=>g.epoch));render();el('connection').textContent='Live · connected';}
+  catch(_){el('connection').textContent='Live · disconnected';}
+},10000);
+resize();render();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

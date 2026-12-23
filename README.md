@@ -12,6 +12,8 @@
 
 # FibU
 
+The optional [Knowledge Cosmos](docs/COSMOS.md) adds an animated webview, internet exploration, topic galaxies and reversible black-hole review.
+
 **FibU is a standalone artificial-life research playground.** One executable. No server. No account. No required network. It runs locally, remembers across sessions, learns explicit rules, stores knowledge in a local data cloud, organizes data as a living galaxy, and can inspect its own state.
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
