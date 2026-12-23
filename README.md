@@ -12,6 +12,8 @@
 
 # FibU
 
+The optional [Owner Companion](docs/OWNER_COMPANION.md) adds Windows voice conversation, local camera observations and source-linked Wikipedia lookups.
+
 The optional [Knowledge Cosmos](docs/COSMOS.md) adds an animated webview, internet exploration, topic galaxies and reversible black-hole review.
 
 The optional [Mind Cortex](docs/MIND_CORTEX.md) collects text, images, video and audio with continuous workers and a shared Uni-Mind index.
