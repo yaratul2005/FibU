@@ -14,8 +14,6 @@
 //! above NEAR_DUPLICATE_THRESHOLD = near-duplicate. Both are refused
 //! as new data (the original is kept and cited instead).
 
-use std::collections::HashSet;
-
 pub const NEAR_DUPLICATE_THRESHOLD: f64 = 0.90;
 pub const SYSTEM_MATCH_THRESHOLD: f64 = 0.50;
 
@@ -61,7 +59,6 @@ impl Dna {
     pub fn short(&self) -> String {
         self.genes.iter().take(6).map(|g| format!("{g:04x}")).collect::<Vec<_>>().join("-")
     }
-    fn gene_set(&self) -> HashSet<u16> { self.genes.iter().copied().collect() }
 }
 
 /// Transcribe DNA to its RNA strand: every gene complemented.
@@ -72,11 +69,9 @@ pub fn rna_of(dna: &Dna) -> Vec<u16> {
 /// RNA match score in 0.0..=1.0: Jaccard overlap of the two RNA strands.
 /// Identical wording scores 1.0; shared vocabulary scores in between.
 pub fn rna_match(a: &Dna, b: &Dna) -> f64 {
-    let (sa, sb) = (a.gene_set(), b.gene_set());
-    if sa.is_empty() || sb.is_empty() { return 0.0; }
-    let inter = sa.intersection(&sb).count() as f64;
-    let union = sa.union(&sb).count() as f64;
-    inter / union
+    let sa = crate::packed_bits::PackedSet::new(&a.genes);
+    let sb = crate::packed_bits::PackedSet::new(&b.genes);
+    sa.jaccard(&sb)
 }
 
 pub fn is_exact_duplicate(a: &Dna, b: &Dna) -> bool { a.fingerprint == b.fingerprint }

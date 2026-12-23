@@ -22,5 +22,12 @@ cpp: src/galaxy.c src/galaxy.cpp src/dna.c src/dna.cpp src/binary.c src/binary.c
 	$(CXX) $(CXXFLAGS) -c src/universe.cpp -o universe_cpp.o
 	@echo "C++ layer objects built OK"
 
+.PHONY: packed-test
+packed-test:
+	$(CC) $(CFLAGS) -c src/packed_bits.c -o packed_bits.o
+	$(CXX) $(CXXFLAGS) examples/packed_bits_test.cpp packed_bits.o -o packed_bits_test
+	./packed_bits_test
+
 clean:
 	rm -f fibu_demo galaxy_c.o galaxy_cpp.o dna_c.o dna_cpp.o binary_c.o binary_cpp.o vision_c.o vision_cpp.o universe_c.o universe_cpp.o
+	rm -f packed_bits.o packed_bits_test packed_bits_test.exe

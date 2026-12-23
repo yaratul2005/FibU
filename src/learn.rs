@@ -152,6 +152,16 @@ impl RuleEngine {
             self.save();
         }
     }
+
+    /// Adjust a rule using explicit user feedback. Returns the new weight.
+    pub fn feedback(&mut self, id: u64, good: bool) -> Option<f64> {
+        let rule = self.rules.iter_mut().find(|r| r.id == id)?;
+        let delta = if good { 0.10 } else { -0.20 };
+        rule.weight = (rule.weight + delta).clamp(0.2, 5.0);
+        let weight = rule.weight;
+        self.save();
+        Some(weight)
+    }
 }
 
 #[cfg(test)]
@@ -196,5 +206,21 @@ mod tests {
         }
         let mut e = RuleEngine::load(&path);
         assert!(e.observe("again and again", "ok").is_some());
+    }
+
+    #[test]
+    fn feedback_changes_persisted_weight() {
+        let p = std::env::temp_dir().join(format!("fibu-feedback-test-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        let path = p.to_str().unwrap();
+        let mut e = RuleEngine::load(path);
+        let id = e.teach("hello", "world");
+        assert!((e.feedback(id, false).unwrap() - 0.8).abs() < 1e-9);
+        assert!(e.feedback(id + 1, true).is_none());
+        let mut restored = RuleEngine::load(path);
+        assert!((restored.rules[0].weight - 0.8).abs() < 1e-9);
+        assert!((restored.feedback(id, true).unwrap() - 0.9).abs() < 1e-9);
+        for _ in 0..20 { restored.feedback(id, false); }
+        assert_eq!(restored.rules[0].weight, 0.2);
     }
 }

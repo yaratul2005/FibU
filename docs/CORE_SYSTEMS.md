@@ -22,6 +22,12 @@ test it. Test commands assume a release build; see
 - **Learn:** durable memory vs. working memory; why state must live outside the process.
 
 ## 3. Self-Learning Core — "What have I learned to do?"
+
+Explicit feedback is available with `fibu feedback <rule-id> good` or
+`fibu feedback <rule-id> bad`. In chat, use `/feedback <rule-id> good|bad`.
+Feedback adjusts the persisted weight by +0.10 or -0.20 within 0.2–5.0.
+The decision engine uses that weight when scoring a matching rule. A
+low-weight rule can still win when no stronger candidate exists.
 - **Code:** `src/learn.rs` · **State:** `fibu-rules.txt` + `fibu-rules.txt.obs`
 - **Purpose:** Weighted rules. Taught rules start at 1.0; a prompt seen 3 times auto-promotes its last answer (0.8); every hit reinforces (+0.05). Triggers are hash-addressed by DNA fingerprint.
 - **Use:** `fibu teach ping => pong` · `fibu rules` · ask the same question 3 times, then a 4th

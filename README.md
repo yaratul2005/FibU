@@ -178,6 +178,7 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu decide <prompt...>` | Print the decision score trace |
 | `fibu teach <trigger> => <reply>` | Teach a rule |
 | `fibu rules` | List rules with weight and hit count |
+| `fibu feedback <rule-id> good` or `bad` | Adjust a rule's weight from explicit feedback |
 | `fibu data add <text...>` | Add a validated data chunk |
 | `fibu data search <words...>` | Search the data cloud |
 | `fibu validate <text...>` | Ask if data would be accepted |

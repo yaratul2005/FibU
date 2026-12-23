@@ -15,6 +15,7 @@ mod harness;
 mod learn;
 mod memory;
 mod model;
+mod packed_bits;
 mod quantum;
 mod self_state;
 mod speech;
@@ -85,6 +86,7 @@ fn print_help() {
     println!("  fibu decide <prompt...>         Show the decision trace for a prompt (dry run)");
     println!("  fibu teach <trigger> => <reply> Teach a self-learning rule");
     println!("  fibu rules                      List learned/taught rules with weights");
+    println!("  fibu feedback <rule-id> good|bad Adjust a rule's weight from explicit feedback");
     println!("  fibu data add <text...>         Add a chunk to the data cloud");
     println!("  fibu data search <words...>     Search the data cloud");
     println!("  fibu data list|stats|sync       Inspect the data cloud");
@@ -256,6 +258,21 @@ fn list_rules(ctx: &Ctx) -> String {
         .collect::<Vec<_>>().join("\n")
 }
 
+fn rule_feedback(ctx: &mut Ctx, args: &[&str]) -> String {
+    let parsed = match args {
+        [id, "good"] => id.parse::<u64>().ok().map(|id| (id, true)),
+        [id, "bad"] => id.parse::<u64>().ok().map(|id| (id, false)),
+        _ => None,
+    };
+    match parsed {
+        Some((id, good)) => match ctx.learn.feedback(id, good) {
+            Some(weight) => format!("Rule #{id} weight is now {weight:.2}"),
+            None => format!("No rule with id #{id}"),
+        },
+        None => "usage: feedback <rule-id> good|bad".to_string(),
+    }
+}
+
 fn galaxy_cmd(ctx: &mut Ctx, sub: Option<&str>, rest: &[String]) -> String {
     match sub {
         Some("visual") | Some("status") | None => ctx.galaxy.visual(),
@@ -299,6 +316,10 @@ fn chat(ctx: &mut Ctx) {
                 println!("{}", d.trace.join("\n"));
             }
             _ if line.starts_with("/teach ") => println!("{}", teach_from_text(ctx, &line[7..])),
+            _ if line.starts_with("/feedback ") => {
+                let args: Vec<&str> = line[10..].split_whitespace().collect();
+                println!("{}", rule_feedback(ctx, &args));
+            }
             _ => println!("fibu> {}", handle_prompt(ctx, &line)),
         }
     }
@@ -335,6 +356,10 @@ fn main() {
         "-h" | "--help" | "help" => print_help(),
         "info" | "self" => println!("{}", ctx.describe()),
         "rules" => println!("{}", list_rules(&ctx)),
+        "feedback" => {
+            let parts: Vec<&str> = args[2..].iter().map(String::as_str).collect();
+            println!("{}", rule_feedback(&mut ctx, &parts));
+        }
         "teach" => {
             let text = args[2..].join(" ");
             println!("{}", teach_from_text(&mut ctx, &text));
