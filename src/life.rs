@@ -1,5 +1,6 @@
 //! Model-independent, persistent heartbeat for FibU.
 //! Each tick performs at most one local observation or retrieval experiment.
+use crate::life_learning::Learning;
 use crate::{
     config::Config, data::DataCloud, galaxy::Galaxy, learn::RuleEngine, memory::Memory,
     r#void::VoidState,
@@ -56,6 +57,7 @@ struct Life {
     action: Action,
     last_hit: Option<bool>,
     updated: u64,
+    learning: Learning,
 }
 
 impl Default for Life {
@@ -76,18 +78,21 @@ impl Default for Life {
             action: Action::Start,
             last_hit: None,
             updated: 0,
+            learning: Learning::default(),
         }
     }
 }
 
 impl Life {
     fn encode(&self) -> String {
-        format!("version=1\nticks={}\npaused={}\nenergy={}\ncuriosity={}\nmood={}\nobservations={}\nexperiments={}\nsuccesses={}\nrests={}\nreflections={}\ncursor={}\ninventory={},{},{},{},{}\naction={}\nlast_hit={}\nupdated={}\n",
+        let mut body = format!("version=2\nticks={}\npaused={}\nenergy={}\ncuriosity={}\nmood={}\nobservations={}\nexperiments={}\nsuccesses={}\nrests={}\nreflections={}\ncursor={}\ninventory={},{},{},{},{}\naction={}\nlast_hit={}\nupdated={}\n",
             self.ticks, self.paused, self.energy, self.curiosity, self.mood,
             self.observations, self.experiments, self.successes, self.rests, self.reflections,
             self.cursor, self.inventory[0], self.inventory[1], self.inventory[2],
             self.inventory[3], self.inventory[4], self.action.name(),
-            self.last_hit.map(|v| if v { "hit" } else { "miss" }).unwrap_or("none"), self.updated)
+            self.last_hit.map(|v| if v { "hit" } else { "miss" }).unwrap_or("none"), self.updated);
+        body.push_str(&format!("learning={}\n", self.learning.encode()));
+        body
     }
 
     fn decode(body: &str) -> Result<Self, String> {
@@ -106,9 +111,15 @@ impl Life {
                 .parse::<u64>()
                 .map_err(|_| format!("invalid life field {key}"))
         };
-        if field("version")? != "1" {
+        let version = field("version")?;
+        if version != "1" && version != "2" {
             return Err("unsupported life state version".into());
         }
+        let learning = if version == "1" {
+            Learning::default()
+        } else {
+            Learning::decode(field("learning")?)?
+        };
         let inventory: Vec<u64> = field("inventory")?
             .split(',')
             .map(|v| {
@@ -148,6 +159,7 @@ impl Life {
             action: Action::parse(field("action")?)?,
             last_hit,
             updated: number("updated")?,
+            learning,
         })
     }
 
@@ -180,10 +192,10 @@ impl Life {
     }
 
     fn status(&self) -> String {
-        format!("life: {} · ticks {} · energy {}/100 · curiosity {}/100 · simulated mood {}/100\n  observations {} · experiments {} ({} hits) · rests {} · reflections {}\n  inventory [data,rules,memory,planets,void]={:?} · last {} · updated unix {}",
+        format!("life: {} · ticks {} · energy {}/100 · curiosity {}/100 · simulated mood {}/100\n  observations {} · experiments {} ({} hits) · rests {} · reflections {}\n  inventory [data,rules,memory,planets,void]={:?} · last {} · updated unix {}\n  {}",
             if self.paused { "paused" } else { "ready" }, self.ticks, self.energy, self.curiosity,
             self.mood, self.observations, self.experiments, self.successes, self.rests,
-            self.reflections, self.inventory, self.action.name(), self.updated)
+            self.reflections, self.inventory, self.action.name(), self.updated, self.learning.report())
     }
 
     fn tick(&mut self, inventory: [u64; 5], data: &DataCloud) -> String {
@@ -210,18 +222,10 @@ impl Life {
                 // retrieval on existing data, and does not establish factual truth.
                 let index = (self.cursor % data.chunks.len() as u64) as usize;
                 let target = &data.chunks[index];
-                let words = crate::data::words(&target.text);
-                let count = ((words.len() + 1) / 2).clamp(1, 4);
-                let query = words
-                    .iter()
-                    .take(count)
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                let hit = data
-                    .search_bm25(&query, 3)
-                    .iter()
-                    .any(|(c, _)| c.id == target.id);
+                let strategy = self.learning.choose();
+                let rank = crate::life_learning::trial(data, index, strategy);
+                self.learning.record(strategy, rank);
+                let hit = rank.is_some();
                 self.cursor = self.cursor.wrapping_add(1);
                 self.experiments += 1;
                 self.last_hit = Some(hit);
@@ -234,7 +238,8 @@ impl Life {
                     self.mood = self.mood.saturating_sub(4);
                 }
                 format!(
-                    "partial-query retrieval for chunk #{}: {}",
+                    "partial-query retrieval ({}) for chunk #{}: {}",
+                    strategy.name(),
                     target.id,
                     if hit { "hit@3" } else { "miss@3" }
                 )
@@ -306,6 +311,17 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
     let path = Path::new(&cfg.life_path);
     match args.first().map(String::as_str).unwrap_or("status") {
         "status" if args.len() <= 1 => println!("{}", Life::load(path)?.status()),
+        "evaluate" => {
+            let limit = match &args[1..] {
+                [] => 100,
+                [flag, n] if flag == "--limit" => n.parse::<usize>().ok()
+                    .filter(|n| (1..=10_000).contains(n))
+                    .ok_or("limit must be 1..10000")?,
+                _ => return Err("usage: fibu life evaluate [--limit 1..10000]".into()),
+            };
+            let data = DataCloud::load(&cfg.data_path);
+            println!("{}", crate::life_learning::evaluate(&data, limit));
+        }
         "pause" | "resume" if args.len() == 1 => {
             let _lock = Lock::acquire(path)?;
             let mut life = Life::load(path)?;
@@ -345,7 +361,7 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
                 if tick + 1 < ticks { std::thread::sleep(std::time::Duration::from_millis(interval)); }
             }
         }
-        _ => return Err("usage: fibu life status | pause | resume | run [--ticks 1..1000] [--interval-ms 0..60000]".into()),
+        _ => return Err("usage: fibu life status | pause | resume | evaluate [--limit N] | run [--ticks 1..1000] [--interval-ms 0..60000]".into()),
     }
     Ok(())
 }
@@ -412,6 +428,28 @@ mod tests {
         assert!(Life::decode("version=1").is_err());
         assert!(Life::decode(&life.encode().replace("energy=92", "energy=101")).is_err());
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn version_one_state_migrates_without_losing_counters() {
+        let life = Life {
+            ticks: 12,
+            experiments: 5,
+            successes: 4,
+            ..Life::default()
+        };
+        let old = life
+            .encode()
+            .replace("version=2", "version=1")
+            .lines()
+            .filter(|line| !line.starts_with("learning="))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let restored = Life::decode(&old).unwrap();
+        assert_eq!(restored.ticks, 12);
+        assert_eq!(restored.experiments, 5);
+        assert_eq!(restored.learning.trials, [0, 0]);
+        assert!(restored.encode().starts_with("version=2"));
     }
 
     #[test]
