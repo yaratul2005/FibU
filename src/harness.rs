@@ -6,10 +6,7 @@
 //! `fibu import`: parse -> validate (accept/deny) -> DNA anti-duplication
 //! -> data cloud / rules / galaxy.
 //!
-//! Honesty rule: URL sources are registered with provenance today;
-//! fetching them over the network is a future milestone and is never
-//! faked. To enrich from the internet now, save the page/data as a file
-//! and register the file with its origin URL as the DATA source name.
+//! Registered URL sources are fetched by the research runner.
 
 use std::fs;
 use std::path::Path;
@@ -71,6 +68,23 @@ impl Harness {
         self.save();
     }
 
+    pub fn set_url_state(&mut self, locator: &str, state: &str) {
+        for s in self.sources.iter_mut() {
+            if s.kind == SourceKind::Url && s.locator == locator {
+                s.state = state.to_string();
+            }
+        }
+        self.save();
+    }
+
+    pub fn remove_url(&mut self, locator: &str) -> bool {
+        let before = self.sources.len();
+        self.sources.retain(|s| !(s.kind == SourceKind::Url && s.locator == locator));
+        let removed = self.sources.len() != before;
+        if removed { self.save(); }
+        removed
+    }
+
     pub fn list(&self) -> String {
         if self.sources.is_empty() { return "harness is empty — register a source: fibu harness add-file <path> | add-url <url>".to_string(); }
         self.sources.iter().enumerate().map(|(i, s)| format!("#{:<3} [{:<4}] {:<11} {}", i + 1, s.kind.as_str(), s.state, s.locator)).collect::<Vec<_>>().join("\n")
@@ -89,5 +103,7 @@ mod tests {
         assert!(h.register(SourceKind::Url, "https://example.org/data.txt"));
         assert!(!h.register(SourceKind::Url, "https://example.org/data.txt"));
         assert_eq!(h.sources.len(), 1);
+        assert!(h.remove_url("https://example.org/data.txt"));
+        assert!(!h.remove_url("https://example.org/data.txt"));
     }
 }

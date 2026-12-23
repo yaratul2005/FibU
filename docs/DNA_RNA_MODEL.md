@@ -77,10 +77,9 @@ always kept; a refusal never deletes anything.
 The harness manages external intake without bypassing any rule:
 
 - `fibu harness add-file <path>` registers a local data file.
-- `fibu harness add-url <url>` registers an internet source with
-  provenance. Fetching over the network is a future milestone and is
-  never faked; today, save internet content to a file and register the
-  file, naming the origin in `DATA|<source>|...` lines.
+- `fibu harness add-url <https-url>` registers a source. The research
+  runner fetches plain text and stores chunks with the URL as source.
+  See [Internet research](INTERNET_RESEARCH.md) for limits and scheduling.
 - `fibu harness list` shows sources and states.
 - `fibu harness run` stages every pending file source through the full
   pipeline (validate → DNA → anti-dup → store) and marks it processed.

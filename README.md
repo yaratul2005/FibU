@@ -229,6 +229,10 @@ Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RU
 
 The Universe coordinator calibrates the whole mind and unlocks BigBang power by growth stage. A young mind requesting 99% receives only its earned cap; a fully grown Universe-stage mind bursts at the full 99%. See [docs/UNIVERSE_BIGBANG.md](docs/UNIVERSE_BIGBANG.md).
 
+## Internet research
+
+Register public HTTPS text sources and run periodic intake with the [research guide](docs/INTERNET_RESEARCH.md). The runner uses curl and preserves source URLs.
+
 ## The Endless Void, Brain, and Errors
 
 - **Endless Void** (`fibu void run [--cycles N] [root...]`) - the realtime hunger loop: cycles through registered harness files + given roots, enriches everything via validate -> DNA -> anti-dup, persists counters, and never dies on bad data. Each loop is a **BlackSID** (`BLACKS-000001`, ...). `--cycles 0` loops until Ctrl+C.

@@ -25,6 +25,7 @@ mod model_text;
 mod packed_bits;
 mod quantum;
 mod retrieval_bench;
+mod research;
 mod self_state;
 mod speech;
 mod tensor;
@@ -117,7 +118,7 @@ fn print_help() {
     println!("  fibu import <file>              Bulk-add DATA/RULE/PLANET lines (see docs/DATA_ENRICHMENT.md)");
     println!("  fibu dna <text...>              Show DNA genes, fingerprint, RNA strand");
     println!("  fibu match <A> => <B>           RNA match score and duplicate verdict");
-    println!("  fibu harness add-file|add-url|list|run  Internet data harness");
+    println!("  fibu harness add-file|add-url|list|run|research  Internet data harness");
     println!("  fibu brain                      Brain status (auto-collect, visual, vault, errors)");
     println!("  fibu vault lock|unlock          Seal / open knowledge (FIBU_VAULT_KEY)");
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
@@ -376,6 +377,13 @@ fn main() {
     }
 
     let cfg = Config::load(model_arg);
+    if cmd == "harness" && args.get(2).is_some_and(|s| s == "research") {
+        if let Err(error) = research::command(&cfg, &args[3..]) {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+        return;
+    }
     if cmd == "life" {
         if let Err(error) = life::command(&cfg, &args[2..]) {
             eprintln!("error: {error}");
@@ -485,14 +493,20 @@ fn main() {
                 }
                 Some("add-url") => {
                     let u = args[3..].join(" ");
-                    if u.trim().is_empty() { println!("usage: fibu harness add-url <url>"); }
-                    else if ctx.harness.register(harness::SourceKind::Url, &u) { println!("harness: URL source registered with provenance â€” {u} (network fetch is a future milestone; save content as a file to enrich now)"); }
+                    if !research::valid_url(&u) { println!("usage: fibu harness add-url <https-url>"); }
+                    else if ctx.harness.register(harness::SourceKind::Url, &u) { println!("harness: HTTPS source registered: {u}"); }
                     else { println!("harness: source already registered"); }
                 }
                 Some("list") | None => println!("{}", ctx.harness.list()),
+                Some("remove-url") => {
+                    let url = args[3..].join(" ");
+                    if url.is_empty() { println!("usage: fibu harness remove-url <url>"); }
+                    else if ctx.harness.remove_url(&url) { println!("source removed; stored chunks retained"); }
+                    else { println!("source not found"); }
+                }
                 Some("run") => {
                     let pending: Vec<String> = ctx.harness.sources.iter().filter(|s| s.kind == harness::SourceKind::File && s.state != "processed").map(|s| s.locator.clone()).collect();
-                    if pending.is_empty() { println!("harness: no pending file sources (URL sources await the fetch milestone)"); }
+                    if pending.is_empty() && !ctx.harness.sources.iter().any(|s| s.kind == harness::SourceKind::Url) { println!("harness: no registered sources"); }
                     for p in pending {
                         match std::fs::read_to_string(&p) {
                             Ok(body) => {
@@ -503,8 +517,9 @@ fn main() {
                             Err(e) => println!("harness [{p}]: error: {e}"),
                         }
                     }
+                    if let Some(report) = research::step(&mut ctx.harness, &mut ctx.data) { println!("{report}"); }
                 }
-                _ => println!("usage: fibu harness add-file|add-url|list|run"),
+                _ => println!("usage: fibu harness add-file|add-url|list|run|research"),
             }
         }        "binary" => {
             match args.get(2).map(|s| s.as_str()) {

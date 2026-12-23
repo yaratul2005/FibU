@@ -32,7 +32,7 @@ Every capability is registered with an ID, a status
 | HW-GPU | GPU acceleration | UNAVAILABLE until wgpu milestone (DEGRADED if requested early) |
 | HW-CAM | Camera capture | UNAVAILABLE (synthetic/file eye sources) |
 | HW-MIC | Microphone | UNAVAILABLE (WAV file analysis) |
-| HW-NET | Network egress | DEGRADED (harness registers; fetch pending) |
+| HW-NET | Network egress | DEGRADED (research requires curl and host internet access) |
 | HW-SER | Serial ports | DEGRADED/AVAILABLE by device scan |
 | HW-TOOL | Rust toolchain | AVAILABLE if cargo on PATH |
 | HW-FREE | Free-hand access | DEGRADED until enabled |

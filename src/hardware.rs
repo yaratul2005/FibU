@@ -120,7 +120,7 @@ pub fn capabilities(info: &SystemInfo) -> Vec<Capability> {
         Capability { id: "HW-GPU", name: "gpu acceleration", status: if gpu_req.eq_ignore_ascii_case("wgpu") { CapStatus::Degraded } else { CapStatus::Unavailable }, detail: crate::gpu::status() },
         Capability { id: "HW-CAM", name: "camera / nebula eye capture", status: CapStatus::Unavailable, detail: "no capture backend in this build; synthetic + file sources (fibu eye)".into() },
         Capability { id: "HW-MIC", name: "microphone capture", status: CapStatus::Unavailable, detail: "no capture backend in this build; WAV file analysis (fibu hear)".into() },
-        Capability { id: "HW-NET", name: "network egress", status: CapStatus::Degraded, detail: "harness registers URL sources; fetch milestone pending (fibu harness)".into() },
+        Capability { id: "HW-NET", name: "network egress", status: CapStatus::Degraded, detail: "research uses curl for registered HTTPS text sources (fibu harness research)".into() },
         Capability { id: "HW-SER", name: "serial ports", status: if ports.is_empty() { CapStatus::Degraded } else { CapStatus::Available }, detail: if ports.is_empty() { "no ttyUSB/ttyACM devices found (Windows COM scan needs free-hand)".into() } else { ports.join(", ") } },
         Capability { id: "HW-TOOL", name: "rust toolchain", status: if on_path("cargo") { CapStatus::Available } else { CapStatus::Degraded }, detail: if on_path("cargo") { "cargo on PATH".into() } else { "cargo not on PATH (FibU dev machines may need the GNU toolchain path)".into() } },
         Capability { id: "HW-FREE", name: "free-hand driver access", status: CapStatus::Degraded, detail: "guarded exec framework present; enable with: fibu hardware freehand enable".into() },

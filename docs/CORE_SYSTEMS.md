@@ -92,8 +92,8 @@ low-weight rule can still win when no stronger candidate exists.
 
 ## 12. Harness Core — "Where does outside data enter?"
 - **Code:** `src/harness.rs` · **State:** `fibu-harness.txt`
-- **Purpose:** Managed intake: register file/URL sources, stage files through the full enrichment pipeline, mark them processed. URL fetch is a declared future milestone — provenance is recorded, fetching is never faked.
-- **Use:** `fibu harness add-file/add-url/list/run`
+- **Purpose:** Managed intake of local files and registered HTTPS text sources. The research runner records source URLs and refreshes sources periodically. See [Internet research](INTERNET_RESEARCH.md).
+- **Use:** `fibu harness add-file/add-url/list/run/research`
 - **Test:** `cargo test --release harness` (source de-duplication) + register the sample file and `run` it
 - **Learn:** ETL pipelines and honest capability boundaries.
 
