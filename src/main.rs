@@ -11,9 +11,11 @@ mod dna;
 mod errors;
 mod galaxy;
 mod gpu;
+mod gguf;
 mod hardware;
 mod harness;
 mod learn;
+mod llama;
 mod memory;
 mod model;
 mod packed_bits;
@@ -21,6 +23,7 @@ mod quantum;
 mod retrieval_bench;
 mod self_state;
 mod speech;
+mod tensor;
 mod vision;
 mod universe;
 mod validate;
@@ -89,6 +92,8 @@ fn print_help() {
     println!("  fibu teach <trigger> => <reply> Teach a self-learning rule");
     println!("  fibu rules                      List learned/taught rules with weights");
     println!("  fibu feedback <rule-id> good|bad Adjust a rule's weight from explicit feedback");
+    println!("  fibu model inspect <file.gguf> Inspect GGUF metadata and tensor types");
+    println!("  fibu model generate-tokens <file.gguf> <id,id,...> [--steps N] Greedy Llama decoding");
     println!("  fibu bench retrieval <corpus.tsv> <queries.tsv> [--k N] [--repeat N] [--engine keyword|bm25]");
     println!("  fibu data search-bm25 <words...> Alias for indexed BM25 search");
     println!("  fibu data add <text...>         Add a chunk to the data cloud");
@@ -332,6 +337,13 @@ fn chat(ctx: &mut Ctx) {
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("info");
+    if cmd == "model" {
+        if let Err(error) = model::command(&args[2..]) {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+        return;
+    }
     if cmd == "bench" {
         match retrieval_bench::run_cli(&args[2..]) {
             Ok(report) => println!("{report}"),
@@ -762,7 +774,7 @@ fn main() {
         "run" => {
             if let Some(m) = &ctx.cfg.model_path.clone() {
                 match model::check_gguf(m) {
-                    Ok((size, ver)) => println!("GGUF OK: {m} ({size} bytes, version bytes {ver:?}) â€” runner wiring is the next milestone."),
+                    Ok((size, ver)) => println!("GGUF header: {m} ({size} bytes, version bytes {ver:?}). Text chat uses the bootstrap engine; use model generate-tokens for Llama inference."),
                     Err(e) => { eprintln!("error: {e}"); std::process::exit(2); }
                 }
             }

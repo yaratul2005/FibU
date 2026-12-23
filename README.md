@@ -16,7 +16,7 @@
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
 
-> **Current status:** v0.7. The standalone binary, persistent memory, self-learning rules, data cloud, decision traces, validation engine, and Galaxy Model lifecycle work end to end. GGUF tensor inference is the next milestone. The bootstrap engine is labelled honestly — it does not claim model weights produced text before the GGUF runner is wired in.
+> **Current status:** v0.7. FibU includes persistent memory, rules, indexed retrieval, and a CPU Llama decoder for supported GGUF tensors. Token-ID generation is available through `fibu model generate-tokens`. Text chat still uses the bootstrap engine. See the [GGUF guide](docs/GGUF_INFERENCE.md).
 
 ---
 
@@ -239,6 +239,9 @@ The complete method, validation table, examples, and quality rules are in [docs/
 
 ## Development
 
+The [GGUF CPU inference guide](docs/GGUF_INFERENCE.md) covers token-ID
+generation, supported formats and current limitations.
+
 Evaluate keyword retrieval with the [retrieval benchmark](docs/RETRIEVAL_BENCHMARK.md).
 
 FibU is developed in the open. The lead device cannot run heavy testing, so community testing is part of the project design.
@@ -250,7 +253,7 @@ FibU is developed in the open. The lead device cannot run heavy testing, so comm
 
 Most wanted work:
 
-1. GGUF tensor inference behind the existing header validation.
+1. GGUF text tokenization and decoding for the CPU Llama runner.
 2. Data-cloud sync transport behind `FIBU_CLOUD_URL`.
 3. Canvas or WebGL galaxy front-end for visual development.
 4. Compile verification for the native C/C++ base on Linux, macOS, and Windows.
@@ -326,7 +329,7 @@ FibU/
 - [x] Nebula Eye base frameworks (vision, GPU contract, speech/sound)
 - [x] Universe coordinator, quantum process, calibration, BigBang (99%)
 - [x] Hardware sync, capabilities, issue checks, free-hand mode
-- [ ] GGUF tensor inference
+- [ ] GGUF text inference integration (CPU token-ID decoder available)
 - [ ] Data-cloud remote sync
 - [ ] Galaxy WebGL / canvas visual front-end
 - [ ] Tool use, goals, and long-running autonomous sessions
