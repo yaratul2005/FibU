@@ -8,6 +8,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::OnceLock;
 
 #[derive(Debug, Clone)]
 pub struct Chunk {
@@ -21,6 +22,7 @@ pub struct Chunk {
 pub struct DataCloud {
     pub chunks: Vec<Chunk>,
     path: String,
+    bm25: OnceLock<crate::bm25::Bm25Index>,
 }
 
 /// Outcome of DataCloud::add_checked (DNA anti-duplication).
@@ -38,7 +40,7 @@ fn unesc(s: &str) -> String {
     s.replace("%2C", ",").replace("%7C", "|").replace("%25", "%")
 }
 
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 2).map(|w| w.to_string()).collect()
 }
 
@@ -60,7 +62,7 @@ impl DataCloud {
                 }
             }
         }
-        Self { chunks, path: path.to_string() }
+        Self { chunks, path: path.to_string(), bm25: OnceLock::new() }
     }
 
     fn save(&self) {
@@ -101,13 +103,23 @@ impl DataCloud {
         let id = self.chunks.iter().map(|c| c.id).max().unwrap_or(0) + 1;
         let tags = words(&text).into_iter().take(5).collect();
         self.chunks.push(Chunk { id, text, source: source.to_string(), tags });
+        self.bm25.take();
         self.save();
         AddOutcome::Added(id)
     }
 
-    /// Keyword search ranked by word overlap. Returns (chunk, score) pairs.
+    /// Rank by BM25, returning word overlap for the decision engine's
+    /// existing confidence calculation.
     pub fn search(&self, query: &str, limit: usize) -> Vec<(&Chunk, usize)> {
-        search_chunks(&self.chunks, query, limit)
+        self.search_bm25(query, limit).into_iter()
+            .map(|(chunk, _)| (chunk, word_overlap(query, &chunk.text))).collect()
+    }
+
+    /// Build the index on first use and invalidate it when a chunk is added.
+    pub fn search_bm25(&self, query: &str, limit: usize) -> Vec<(&Chunk, f64)> {
+        let index = self.bm25.get_or_init(|| crate::bm25::Bm25Index::build(&self.chunks));
+        index.search(&self.chunks, query, limit).into_iter()
+            .map(|(position, score)| (&self.chunks[position], score)).collect()
     }
 
     pub fn stats(&self) -> String {
@@ -128,7 +140,12 @@ impl DataCloud {
     }
 }
 
-/// Shared search implementation used by the CLI and retrieval benchmark.
+fn word_overlap(query: &str, text: &str) -> usize {
+    let body = words(text);
+    words(query).iter().filter(|word| body.contains(word)).count()
+}
+
+/// Original word-overlap search, retained for benchmark comparisons.
 pub fn search_chunks<'a>(chunks: &'a [Chunk], query: &str, limit: usize) -> Vec<(&'a Chunk, usize)> {
     let q = words(query);
     let mut scored: Vec<(&Chunk, usize)> = chunks.iter()
@@ -159,5 +176,17 @@ mod tests {
         let hits = d.search("capital France", 3);
         assert_eq!(hits[0].0.text, "the capital of France is Paris");
         assert_eq!(d.chunks.len(), 2);
+    }
+
+    #[test]
+    fn bm25_index_refreshes_after_add() {
+        let p = std::env::temp_dir().join(format!("fibu-bm25-test-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        let mut cloud = DataCloud::load(p.to_str().unwrap());
+        cloud.add("Mars has a thin atmosphere", "test");
+        assert!(cloud.search_bm25("comet", 5).is_empty());
+        let id = cloud.add("A distant comet contains frozen gases", "test");
+        assert_eq!(cloud.search_bm25("comet", 5)[0].0.id, id);
+        let _ = std::fs::remove_file(p);
     }
 }

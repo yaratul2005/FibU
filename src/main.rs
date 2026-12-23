@@ -1,5 +1,6 @@
 mod audio;
 mod bigbang;
+mod bm25;
 mod binary;
 mod brain;
 mod calibration;
@@ -88,7 +89,8 @@ fn print_help() {
     println!("  fibu teach <trigger> => <reply> Teach a self-learning rule");
     println!("  fibu rules                      List learned/taught rules with weights");
     println!("  fibu feedback <rule-id> good|bad Adjust a rule's weight from explicit feedback");
-    println!("  fibu bench retrieval <corpus.tsv> <queries.tsv> [--k N] [--repeat N]");
+    println!("  fibu bench retrieval <corpus.tsv> <queries.tsv> [--k N] [--repeat N] [--engine keyword|bm25]");
+    println!("  fibu data search-bm25 <words...> Alias for indexed BM25 search");
     println!("  fibu data add <text...>         Add a chunk to the data cloud");
     println!("  fibu data search <words...>     Search the data cloud");
     println!("  fibu data list|stats|sync       Inspect the data cloud");
@@ -404,11 +406,11 @@ fn main() {
                         }
                     }
                 }
-                Some("search") => {
+                Some("search" | "search-bm25") => {
                     let q = args[3..].join(" ");
-                    let hits = ctx.data.search(&q, 5);
+                    let hits = ctx.data.search_bm25(&q, 5);
                     if hits.is_empty() { println!("no matching chunks"); }
-                    else { for (c, s) in hits { println!("#{:<3} ({} match) [{}] {}", c.id, s, c.source, c.text); } }
+                    else { for (c, s) in hits { println!("#{:<3} (BM25 {:.3}) [{}] {}", c.id, s, c.source, c.text); } }
                 }
                 Some("list") => {
                     if ctx.data.chunks.is_empty() { println!("data cloud is empty"); }

@@ -1,7 +1,7 @@
 # Retrieval benchmark
 
-The benchmark calls the same keyword search used by the data cloud. It
-does not modify the cloud or train a model.
+The benchmark evaluates the original keyword search and the BM25 index
+used by the data cloud. It does not modify the cloud or train a model.
 
 ## Run the included smoke example
 
@@ -90,6 +90,11 @@ following results with `--k 5 --repeat 1` using title and text together.
 | Mean latency | 188.428 ms |
 | P95 latency | 236.951 ms |
 
+BM25 on the same machine and split reached top-1 accuracy 0.5467,
+recall@5 0.7243 and MRR@5 0.6241. Mean warm latency was 0.394 ms,
+p95 was 0.628 ms, and index construction took 289.261 ms. Search latency
+excludes index construction.
+
 These timings describe one machine and one run. Run on Kaggle to obtain a
 separate baseline before comparing performance changes.
 
@@ -104,6 +109,16 @@ separate baseline before comparing performance changes.
 - Throughput covers the timed loop. Peak RSS is the whole process high-water
   mark on Linux when available. Text bytes count UTF-8 text only.
 
-The search scans every document and uses word overlap. The benchmark
-loads the corpus and queries into memory and retains one timing per search.
-The optional native-bits feature does not change this keyword search.
+The default benchmark engine is `keyword` for historical comparisons.
+Use `--engine bm25` for indexed ranking. The report separates index build
+time from warm search latency. The benchmark loads the corpus and queries
+into memory and retains one timing per search. The native-bits feature
+does not change either retrieval engine.
+
+The data cloud builds its BM25 index lazily and invalidates it after a
+chunk is added. `fibu data search` displays BM25 scores. Prompt decisions
+use BM25-ranked results and retain word overlap for confidence scoring.
+The index is rebuilt on each process start when first searched.
+
+To compare engines on Kaggle, append `--engine bm25` to the benchmark
+command above. Use `--engine keyword` for the original full scan.

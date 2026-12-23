@@ -1,4 +1,5 @@
-//! Retrieval evaluation using the same keyword search as the data cloud.
+//! Retrieval evaluation using the data cloud's keyword and BM25 search.
+use crate::bm25::Bm25Index;
 use crate::data::{search_chunks, Chunk};
 use std::collections::HashSet;
 use std::fs;
@@ -92,11 +93,27 @@ fn peak_rss_kib() -> Option<u64> {
     })
 }
 
-fn evaluate(chunks: &[Chunk], queries: &[Query], k: usize, repeat: usize) -> String {
+fn evaluate(chunks: &[Chunk], queries: &[Query], k: usize, repeat: usize, bm25: bool) -> String {
+    let build_start = Instant::now();
+    let index = bm25.then(|| Bm25Index::build(chunks));
+    let build_ms = build_start.elapsed().as_secs_f64() * 1000.0;
+    let search = |query: &str| -> Vec<(&Chunk, f64)> {
+        match &index {
+            Some(index) => index
+                .search(chunks, query, k)
+                .into_iter()
+                .map(|(position, score)| (&chunks[position], score))
+                .collect(),
+            None => search_chunks(chunks, query, k)
+                .into_iter()
+                .map(|(chunk, score)| (chunk, score as f64))
+                .collect(),
+        }
+    };
     // Warm up and score each query once. Timing covers search calls only.
     let (mut top1, mut recall, mut reciprocal) = (0usize, 0.0, 0.0);
     for query in queries {
-        let hits = search_chunks(chunks, &query.text, k);
+        let hits = search(&query.text);
         if hits
             .first()
             .map(|(c, _)| query.expected.contains(&c.id))
@@ -121,7 +138,7 @@ fn evaluate(chunks: &[Chunk], queries: &[Query], k: usize, repeat: usize) -> Str
     for _ in 0..repeat {
         for query in queries {
             let before = Instant::now();
-            std::hint::black_box(search_chunks(chunks, std::hint::black_box(&query.text), k));
+            std::hint::black_box(search(std::hint::black_box(&query.text)));
             times.push(before.elapsed().as_secs_f64() * 1000.0);
         }
     }
@@ -133,8 +150,9 @@ fn evaluate(chunks: &[Chunk], queries: &[Query], k: usize, repeat: usize) -> Str
     let rss = peak_rss_kib()
         .map(|v| v.to_string())
         .unwrap_or_else(|| "unavailable".into());
+    let engine = if bm25 { "bm25" } else { "keyword" };
     format!(
-        "FibU retrieval benchmark\nchunks={}; text_bytes={bytes}; queries={}; k={k}; repeats={repeat}\ntop1_accuracy={:.4}; recall@{k}={:.4}; mrr@{k}={:.4}\nlatency_ms mean={mean:.3} p50={:.3} p95={:.3}\nsearches_per_second={:.2}\nprocess_peak_rss_kib={rss}",
+        "FibU retrieval benchmark\nengine={engine}; index_build_ms={build_ms:.3}\nchunks={}; text_bytes={bytes}; queries={}; k={k}; repeats={repeat}\ntop1_accuracy={:.4}; recall@{k}={:.4}; mrr@{k}={:.4}\nlatency_ms mean={mean:.3} p50={:.3} p95={:.3}\nsearches_per_second={:.2}\nprocess_peak_rss_kib={rss}",
         chunks.len(), queries.len(), top1 as f64 / count, recall / count, reciprocal / count,
         percentile(&times, 50), percentile(&times, 95),
         times.len() as f64 / elapsed.max(f64::MIN_POSITIVE)
@@ -142,20 +160,32 @@ fn evaluate(chunks: &[Chunk], queries: &[Query], k: usize, repeat: usize) -> Str
 }
 
 pub fn run_cli(args: &[String]) -> Result<String, String> {
-    let usage = "usage: fibu bench retrieval <corpus.tsv> <queries.tsv> [--k N] [--repeat N]";
+    let usage = "usage: fibu bench retrieval <corpus.tsv> <queries.tsv> [--k N] [--repeat N] [--engine keyword|bm25]";
     if args.len() < 3 || args[0] != "retrieval" {
         return Err(usage.into());
     }
     let (mut k, mut repeat) = (5usize, 5usize);
+    let mut bm25 = false;
     let mut i = 3;
     while i < args.len() {
-        let value = args
-            .get(i + 1)
-            .and_then(|v| v.parse::<usize>().ok())
-            .ok_or(usage)?;
+        let value = args.get(i + 1).ok_or(usage)?;
         match args[i].as_str() {
-            "--k" if (1..=1000).contains(&value) => k = value,
-            "--repeat" if (1..=1000).contains(&value) => repeat = value,
+            "--k" => {
+                k = value
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|v| (1..=1000).contains(v))
+                    .ok_or(usage)?
+            }
+            "--repeat" => {
+                repeat = value
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|v| (1..=1000).contains(v))
+                    .ok_or(usage)?
+            }
+            "--engine" if value == "bm25" => bm25 = true,
+            "--engine" if value == "keyword" => bm25 = false,
             _ => return Err(usage.into()),
         }
         i += 2;
@@ -163,7 +193,7 @@ pub fn run_cli(args: &[String]) -> Result<String, String> {
     let read = |path: &str| fs::read_to_string(Path::new(path)).map_err(|e| format!("{path}: {e}"));
     let chunks = parse_corpus(&read(&args[1])?)?;
     let queries = parse_queries(&read(&args[2])?, &chunks)?;
-    Ok(evaluate(&chunks, &queries, k, repeat))
+    Ok(evaluate(&chunks, &queries, k, repeat, bm25))
 }
 
 #[cfg(test)]
@@ -174,10 +204,13 @@ mod tests {
     fn evaluates_labeled_queries() {
         let chunks = parse_corpus("1\tMars has red soil\n2\tVenus has thick clouds").unwrap();
         let queries = parse_queries("1\tMars soil\n2\tVenus clouds", &chunks).unwrap();
-        let report = evaluate(&chunks, &queries, 2, 2);
+        let report = evaluate(&chunks, &queries, 2, 2, false);
         assert!(report.contains("top1_accuracy=1.0000"));
         assert!(report.contains("recall@2=1.0000"));
         assert!(report.contains("mrr@2=1.0000"));
+        let indexed = evaluate(&chunks, &queries, 2, 2, true);
+        assert!(indexed.contains("engine=bm25"));
+        assert!(indexed.contains("recall@2=1.0000"));
     }
 
     #[test]
