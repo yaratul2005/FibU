@@ -16,7 +16,7 @@ const QUERIES: &[(&str, &str)] = &[
     ("bn", "বিজ্ঞান"),
     ("bn", "ভাষা"),
 ];
-fn percent(s: &str) -> String {
+pub(crate) fn percent(s: &str) -> String {
     s.bytes()
         .map(|b| {
             if b.is_ascii_alphanumeric() {
@@ -27,7 +27,7 @@ fn percent(s: &str) -> String {
         })
         .collect()
 }
-fn field<'a>(s: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn field<'a>(s: &'a str, key: &str) -> Option<&'a str> {
     let pattern = format!("\"{key}\"");
     for (i, _) in s.match_indices(&pattern) {
         if i > 0 && s.as_bytes()[i - 1] == b'\\' {
@@ -39,7 +39,7 @@ fn field<'a>(s: &'a str, key: &str) -> Option<&'a str> {
     }
     None
 }
-fn string_value(s: &str) -> Option<String> {
+pub(crate) fn string_value(s: &str) -> Option<String> {
     let mut chars = s.strip_prefix('"')?.chars();
     let mut out = String::new();
     fn unit(it: &mut std::str::Chars<'_>) -> Option<u16> {
@@ -79,7 +79,7 @@ fn string_value(s: &str) -> Option<String> {
     }
     None
 }
-fn number(s: &str) -> Option<u64> {
+pub(crate) fn number(s: &str) -> Option<u64> {
     let n: String = s.chars().take_while(char::is_ascii_digit).collect();
     n.parse().ok()
 }

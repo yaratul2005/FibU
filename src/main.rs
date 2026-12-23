@@ -7,6 +7,7 @@ mod calibration;
 mod config;
 mod cosmos;
 mod cosmos_discovery;
+mod cortex;
 mod data;
 mod decision;
 mod dna;
@@ -126,6 +127,7 @@ fn print_help() {
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
     println!("  fibu life status|pause|resume|run|evaluate|recall|feedback  Persistent heartbeat and retrieval learning");
     println!("  fibu cosmos sync|seed|explore|serve|export|flag|restore  Knowledge galaxies");
+    println!("  fibu cortex run|status|watch|review|rate|accept|ingest|show|export  Continuous multimodal collection");
     println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
     println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
     println!("  fibu universe [calibrate]        Universe state, power, unlock stage");
@@ -380,6 +382,13 @@ fn main() {
     }
 
     let cfg = Config::load(model_arg);
+    if cmd == "cortex" {
+        if let Err(error) = cortex::command(&cfg, &args[2..]) {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+        return;
+    }
     if cmd == "cosmos" {
         if let Err(error) = cosmos::command(&cfg, &args[2..]) {
             eprintln!("error: {error}");
