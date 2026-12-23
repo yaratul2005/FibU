@@ -17,6 +17,7 @@ mod memory;
 mod model;
 mod packed_bits;
 mod quantum;
+mod retrieval_bench;
 mod self_state;
 mod speech;
 mod vision;
@@ -87,6 +88,7 @@ fn print_help() {
     println!("  fibu teach <trigger> => <reply> Teach a self-learning rule");
     println!("  fibu rules                      List learned/taught rules with weights");
     println!("  fibu feedback <rule-id> good|bad Adjust a rule's weight from explicit feedback");
+    println!("  fibu bench retrieval <corpus.tsv> <queries.tsv> [--k N] [--repeat N]");
     println!("  fibu data add <text...>         Add a chunk to the data cloud");
     println!("  fibu data search <words...>     Search the data cloud");
     println!("  fibu data list|stats|sync       Inspect the data cloud");
@@ -328,6 +330,13 @@ fn chat(ctx: &mut Ctx) {
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("info");
+    if cmd == "bench" {
+        match retrieval_bench::run_cli(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => { eprintln!("error: {error}"); std::process::exit(2); }
+        }
+        return;
+    }
 
     let mut model_arg: Option<String> = None;
     let mut i = 2;

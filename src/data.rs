@@ -107,18 +107,7 @@ impl DataCloud {
 
     /// Keyword search ranked by word overlap. Returns (chunk, score) pairs.
     pub fn search(&self, query: &str, limit: usize) -> Vec<(&Chunk, usize)> {
-        let q = words(query);
-        let mut scored: Vec<(&Chunk, usize)> = self.chunks.iter()
-            .map(|c| {
-                let body = words(&c.text);
-                let score = q.iter().filter(|w| body.contains(w)).count();
-                (c, score)
-            })
-            .filter(|(_, s)| *s > 0)
-            .collect();
-        scored.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.id.cmp(&a.0.id)));
-        scored.truncate(limit);
-        scored
+        search_chunks(&self.chunks, query, limit)
     }
 
     pub fn stats(&self) -> String {
@@ -137,6 +126,22 @@ impl DataCloud {
             Err(_) => format!("local-first: {} chunks on disk; no FIBU_CLOUD_URL set — running fully offline, which is the default", self.chunks.len()),
         }
     }
+}
+
+/// Shared search implementation used by the CLI and retrieval benchmark.
+pub fn search_chunks<'a>(chunks: &'a [Chunk], query: &str, limit: usize) -> Vec<(&'a Chunk, usize)> {
+    let q = words(query);
+    let mut scored: Vec<(&Chunk, usize)> = chunks.iter()
+        .map(|c| {
+            let body = words(&c.text);
+            let score = q.iter().filter(|w| body.contains(w)).count();
+            (c, score)
+        })
+        .filter(|(_, s)| *s > 0)
+        .collect();
+    scored.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.id.cmp(&a.0.id)));
+    scored.truncate(limit);
+    scored
 }
 
 #[cfg(test)]

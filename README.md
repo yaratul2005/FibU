@@ -239,6 +239,8 @@ The complete method, validation table, examples, and quality rules are in [docs/
 
 ## Development
 
+Evaluate keyword retrieval with the [retrieval benchmark](docs/RETRIEVAL_BENCHMARK.md).
+
 FibU is developed in the open. The lead device cannot run heavy testing, so community testing is part of the project design.
 
 - **Developers:** start with [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).

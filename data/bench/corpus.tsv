@@ -1,0 +1,31 @@
+# id<TAB>text
+1	The Moon orbits Earth about once every 27.3 days relative to the stars.
+2	Mars has a thin atmosphere composed mostly of carbon dioxide.
+3	Venus has a thick carbon dioxide atmosphere and an extremely hot surface.
+4	Jupiter is a gas giant with a prominent storm called the Great Red Spot.
+5	Saturn's rings are made mainly of ice particles with some rocky material.
+6	Mercury is the closest planet to the Sun and has a very thin exosphere.
+7	Neptune is an ice giant with strong winds in its atmosphere.
+8	Uranus rotates with its axis tilted almost onto its side.
+9	Earth's oceans absorb and redistribute heat through currents.
+10	The water cycle includes evaporation, condensation, and precipitation.
+11	Photosynthesis allows plants to use sunlight to produce sugars.
+12	Chlorophyll absorbs light in the chloroplasts of many plants.
+13	Roots absorb water and minerals from soil and help anchor plants.
+14	Bees transfer pollen between flowers during pollination.
+15	Fungi decompose organic matter and recycle nutrients in ecosystems.
+16	Rust ownership rules govern how values are moved and borrowed.
+17	A Rust vector is a growable collection stored in contiguous memory.
+18	The Rust compiler checks borrowing rules at compile time.
+19	A C compiler translates C source into machine code or object files.
+20	C++ supports deterministic resource cleanup through destructors.
+21	A bit can represent one of two values, zero or one.
+22	A byte usually contains eight bits in modern computers.
+23	A CPU cache stores recently used data close to the processor.
+24	A database index can speed up queries by organizing key values.
+25	An inverted index maps terms to the documents that contain them.
+26	Jaccard similarity divides the intersection size of two sets by their union size.
+27	A median is the middle value in an ordered collection of measurements.
+28	The 95th percentile describes a value at or above roughly 95 percent of observations.
+29	Wind turbines convert energy from moving air into electrical energy.
+30	Solar photovoltaic cells convert sunlight into electricity.

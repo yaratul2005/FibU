@@ -1,0 +1,109 @@
+# Retrieval benchmark
+
+The benchmark calls the same keyword search used by the data cloud. It
+does not modify the cloud or train a model.
+
+## Run the included smoke example
+
+From the repository root, run
+
+```sh
+cargo run --release -- bench retrieval data/bench/corpus.tsv data/bench/queries.tsv --k 5 --repeat 20
+```
+
+The included 30 short, hand-written documents and 25 queries verify the
+workflow. They are deliberately small and lexically aligned. Their scores
+cannot establish retrieval quality on a general corpus.
+
+## Evaluate your own text
+
+Use UTF-8 TSV files with literal tab separators. Blank lines and lines
+starting with `#` are ignored. Each corpus row contains a unique unsigned
+integer ID and one document. Each query row contains one or more relevant
+corpus IDs separated by commas, followed by the query text.
+
+```text
+# corpus.tsv (the gap is a tab)
+1	Mars has a thin atmosphere.
+2	Venus has a thick atmosphere.
+```
+
+```text
+# queries.tsv (the gap is a tab)
+1	Mars atmosphere
+1,2	planet atmosphere
+```
+
+Supply paths to your files in the same command. For Kaggle, attach a dataset
+and use its paths under `/kaggle/input`. Start with 1,000 documents and
+increase the size as resources allow. Use independently labeled queries
+representative of your intended use.
+
+## Run on SciFact
+
+The converter supports the BEIR directory format. SciFact is a scientific
+claim retrieval dataset with roughly 5,000 documents. See the
+[BEIR dataset instructions](https://github.com/beir-cellar/beir/wiki/Datasets-available)
+and [SciFact dataset card](https://huggingface.co/datasets/BeIR/scifact)
+for attribution and dataset terms.
+
+In a Kaggle Python notebook, with Internet enabled and the FibU repository
+as the current directory, download and convert the test split with
+
+```python
+from pathlib import Path
+from urllib.request import urlretrieve
+from zipfile import ZipFile
+import subprocess
+
+base = Path("/kaggle/working/beir")
+base.mkdir(parents=True, exist_ok=True)
+archive = base / "scifact.zip"
+urlretrieve("https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/scifact.zip", archive)
+with ZipFile(archive) as z:
+    z.extractall(base)
+subprocess.run(["python3", "tools/prepare_beir.py", str(base / "scifact"),
+                str(base / "converted"), "--split", "test"], check=True)
+```
+
+Then run the benchmark with
+
+```python
+!cargo run --release -- bench retrieval /kaggle/working/beir/converted/corpus.tsv /kaggle/working/beir/converted/queries.tsv --k 5 --repeat 1
+```
+
+This is a full corpus scan per query and can take several minutes. Save the
+output with the notebook version. The converter keeps a document ID map.
+
+## Initial baseline
+
+A local Windows release build on the SciFact test split produced the
+following results with `--k 5 --repeat 1` using title and text together.
+
+| Metric | Result |
+|---|---:|
+| Documents | 5,183 |
+| Queries | 300 |
+| Top-1 accuracy | 0.3700 |
+| Recall@5 | 0.5197 |
+| MRR@5 | 0.4352 |
+| Mean latency | 188.428 ms |
+| P95 latency | 236.951 ms |
+
+These timings describe one machine and one run. Run on Kaggle to obtain a
+separate baseline before comparing performance changes.
+
+## Read the report
+
+- `top1_accuracy` is the fraction of queries with a relevant first result.
+- `recall@k` is the mean fraction of labeled relevant documents retrieved.
+- `mrr@k` is the mean reciprocal rank of the first relevant result, or zero
+  if none appears in the first k results.
+- Latency measures search calls after one warm-up and quality pass. The
+  report includes mean, median and 95th percentile milliseconds.
+- Throughput covers the timed loop. Peak RSS is the whole process high-water
+  mark on Linux when available. Text bytes count UTF-8 text only.
+
+The search scans every document and uses word overlap. The benchmark
+loads the corpus and queries into memory and retains one timing per search.
+The optional native-bits feature does not change this keyword search.
