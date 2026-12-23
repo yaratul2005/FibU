@@ -16,3 +16,6 @@ fibu-errors.txt
 fibu-universe.txt
 fibu-hardware.txt
 fibu-hardware.txt.freehand
+fibu-life.txt
+fibu-life.txt.lock
+fibu-life.txt.*.tmp

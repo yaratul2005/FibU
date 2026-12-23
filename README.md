@@ -12,11 +12,11 @@
 
 # FibU
 
-**FibU is a standalone, self-aware LLM binary.** One executable. No server. No account. No required network. It runs locally, remembers across sessions, learns explicit rules, stores knowledge in a local data cloud, organizes data as a living galaxy, and can inspect its own state.
+**FibU is a standalone artificial-life research playground.** One executable. No server. No account. No required network. It runs locally, remembers across sessions, learns explicit rules, stores knowledge in a local data cloud, organizes data as a living galaxy, and can inspect its own state.
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
 
-> **Current status:** v0.7. FibU includes persistent memory, rules, indexed retrieval, and a CPU Llama decoder for supported GGUF tensors. Token-ID generation is available through `fibu model generate-tokens`. Text chat still uses the bootstrap engine. See the [GGUF guide](docs/GGUF_INFERENCE.md).
+> **Current status:** v0.7. FibU includes persistent memory, rules, indexed retrieval, and a CPU Llama decoder for supported GGUF tensors. A model-independent heartbeat is available through `fibu life`. Optional GGUF text generation and chat are available through `fibu model`. See the [GGUF guide](docs/GGUF_INFERENCE.md).
 
 ---
 
@@ -69,6 +69,18 @@ FibU is an open experiment in building a small AI system that behaves like a liv
 - **Galaxy memory model** — data becomes dense solar systems, then black-hole compression, then a final immutable **The End** pack.
 
 Sensory frameworks (Nebula Eye vision, GPU contract with WGSL kernels, speech and sound) are defined in [docs/NEBULA_EYE.md](docs/NEBULA_EYE.md).
+
+## Life engine
+
+FibU's [life engine](docs/LIFE_ENGINE.md) runs a persistent heartbeat on a
+CPU without a language model. It observes local state, tests retrieval,
+and adjusts simulated energy, curiosity and mood. These variables guide
+its next action. The engine currently runs bounded sessions.
+
+```bash
+./target/release/fibu life run --ticks 10 --interval-ms 1000
+./target/release/fibu life status
+```
 
 ## Quick Start
 
@@ -202,7 +214,8 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu galaxy end` | Create The End pack |
 | `fibu galaxy verify` | Verify digest and decompression |
 | `fibu memory` / `fibu forget` | Inspect or clear persistent memory |
-| `fibu run --model <file.gguf>` | Validate a GGUF file, then chat |
+| `fibu run --model <file.gguf>` | Chat with a supported GGUF model |
+| `fibu life status/run/pause/resume` | Inspect and control the persistent heartbeat |
 
 Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RULES`, `FIBU_DATA`, `FIBU_GALAXY`, `FIBU_HARNESS`, and `FIBU_CLOUD_URL`.
 
@@ -239,8 +252,7 @@ The complete method, validation table, examples, and quality rules are in [docs/
 
 ## Development
 
-The [GGUF CPU inference guide](docs/GGUF_INFERENCE.md) covers token-ID
-generation, supported formats and current limitations.
+The [GGUF CPU inference guide](docs/GGUF_INFERENCE.md) covers optional text and token-ID generation, supported formats and current limitations.
 
 Evaluate keyword retrieval with the [retrieval benchmark](docs/RETRIEVAL_BENCHMARK.md).
 
@@ -253,7 +265,7 @@ FibU is developed in the open. The lead device cannot run heavy testing, so comm
 
 Most wanted work:
 
-1. GGUF text tokenization and decoding for the CPU Llama runner.
+1. Expand the life engine with evaluated experiments and persistent learning.
 2. Data-cloud sync transport behind `FIBU_CLOUD_URL`.
 3. Canvas or WebGL galaxy front-end for visual development.
 4. Compile verification for the native C/C++ base on Linux, macOS, and Windows.
@@ -329,7 +341,8 @@ FibU/
 - [x] Nebula Eye base frameworks (vision, GPU contract, speech/sound)
 - [x] Universe coordinator, quantum process, calibration, BigBang (99%)
 - [x] Hardware sync, capabilities, issue checks, free-hand mode
-- [ ] GGUF text inference integration (CPU token-ID decoder available)
+- [x] Optional GGUF text inference for supported Llama models
+- [x] Model-independent heartbeat and local retrieval experiments
 - [ ] Data-cloud remote sync
 - [ ] Galaxy WebGL / canvas visual front-end
 - [ ] Tool use, goals, and long-running autonomous sessions

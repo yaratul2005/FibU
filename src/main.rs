@@ -15,6 +15,7 @@ mod gguf;
 mod hardware;
 mod harness;
 mod learn;
+mod life;
 mod llama;
 mod memory;
 mod model;
@@ -118,6 +119,7 @@ fn print_help() {
     println!("  fibu brain                      Brain status (auto-collect, visual, vault, errors)");
     println!("  fibu vault lock|unlock          Seal / open knowledge (FIBU_VAULT_KEY)");
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
+    println!("  fibu life status|pause|resume|run [--ticks N] [--interval-ms N]  Persistent heartbeat");
     println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
     println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
     println!("  fibu universe [calibrate]        Universe state, power, unlock stage");
@@ -372,6 +374,13 @@ fn main() {
     }
 
     let cfg = Config::load(model_arg);
+    if cmd == "life" {
+        if let Err(error) = life::command(&cfg, &args[2..]) {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+        return;
+    }
     let mem = Memory::load(&cfg.memory_path);
     let state = SelfState::load_or_new(&cfg.self_path);
     state.save(&cfg.self_path);
