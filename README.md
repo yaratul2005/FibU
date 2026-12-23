@@ -14,6 +14,41 @@
 
 The optional [Owner Companion](docs/OWNER_COMPANION.md) adds Windows voice conversation, local camera observations and source-linked Wikipedia lookups.
 
+### Owner Companion on Windows and Kaggle
+
+The current live voice mode uses Windows Desktop Speech. Local camera observation uses Python and OpenCV. On Windows, build and start it with
+
+```powershell
+cargo build --release
+python -m pip install opencv-python
+.\target\release\fibu.exe companion start --internet --camera 0
+```
+
+Kaggle runs the binary remotely. Its notebook process cannot directly access your laptop microphone or webcam. The Windows speech adapter does not run on Kaggle. Browser microphone and camera capture with a connection to FibU would be needed for live notebook voice and video. That browser bridge is not implemented yet.
+
+You can run the text companion on Kaggle. With Rust 1.89 or newer available and notebook internet enabled for cloning and Wikipedia lookups, run these cells.
+
+```python
+!git clone https://github.com/yaratul2005/FibU.git
+%cd FibU
+!cargo build --release
+```
+
+```python
+import subprocess
+
+result = subprocess.run(
+    ["./target/release/fibu", "companion", "chat", "--internet"],
+    input="My name is Ratul\nTell me about quantum physics\nTell me more\nexit\n",
+    text=True,
+    capture_output=True,
+)
+print(result.stdout)
+print(result.stderr)
+```
+
+Omit `--internet` for local-only topic retrieval. Notebook sessions can be temporary, so preserve the owner file and other desired state if you need them after the session ends. See the [companion guide](docs/OWNER_COMPANION.md) for commands and privacy details.
+
 The optional [Knowledge Cosmos](docs/COSMOS.md) adds an animated webview, internet exploration, topic galaxies and reversible black-hole review.
 
 The optional [Mind Cortex](docs/MIND_CORTEX.md) collects text, images, video and audio with continuous workers and a shared Uni-Mind index.
