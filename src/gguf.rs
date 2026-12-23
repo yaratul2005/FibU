@@ -14,6 +14,9 @@ pub enum Value {
     Signed(i64),
     Float(f64),
     Text(String),
+    Strings(Vec<String>),
+    Floats(Vec<f32>),
+    Ints(Vec<i32>),
     Other,
 }
 
@@ -139,6 +142,38 @@ fn value(r: &mut (impl Read + Seek), kind: u32, file_len: u64) -> io::Result<Val
     })
 }
 
+fn tokenizer_array(r: &mut (impl Read + Seek), key: &str) -> io::Result<Value> {
+    let kind = u32le(r)?;
+    let count = u64le(r)?;
+    if count > 2_000_000 {
+        return Err(invalid("tokenizer array exceeds reader limit"));
+    }
+    match (key, kind) {
+        ("tokenizer.ggml.tokens", 8) => {
+            let mut tokens = Vec::with_capacity(count as usize);
+            for _ in 0..count {
+                tokens.push(string(r)?);
+            }
+            Ok(Value::Strings(tokens))
+        }
+        ("tokenizer.ggml.scores", 6) => {
+            let mut scores = Vec::with_capacity(count as usize);
+            for _ in 0..count {
+                scores.push(f32::from_le_bytes(bytes(r)?));
+            }
+            Ok(Value::Floats(scores))
+        }
+        ("tokenizer.ggml.token_type", 5) => {
+            let mut types = Vec::with_capacity(count as usize);
+            for _ in 0..count {
+                types.push(i32::from_le_bytes(bytes(r)?));
+            }
+            Ok(Value::Ints(types))
+        }
+        _ => Err(invalid(format!("unexpected element type {kind} for {key}"))),
+    }
+}
+
 impl Gguf {
     pub fn open(path: &str) -> io::Result<Self> {
         let file = File::open(path)?;
@@ -162,7 +197,15 @@ impl Gguf {
         for _ in 0..kv_count {
             let key = string(&mut reader)?;
             let kind = u32le(&mut reader)?;
-            let v = value(&mut reader, kind, file_len)?;
+            let v = if kind == 9
+                && matches!(
+                    key.as_str(),
+                    "tokenizer.ggml.tokens" | "tokenizer.ggml.scores" | "tokenizer.ggml.token_type"
+                ) {
+                tokenizer_array(&mut reader, &key)?
+            } else {
+                value(&mut reader, kind, file_len)?
+            };
             if metadata.insert(key, v).is_some() {
                 return Err(invalid("duplicate GGUF metadata key"));
             }

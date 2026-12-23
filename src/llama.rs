@@ -91,10 +91,16 @@ impl Llama {
             return Err(invalid("Llama tensor biases are not supported"));
         }
         if file.tensors.contains_key("rope_freqs.weight")
-            || file.float("llama.rope.scale_linear").is_some_and(|n| n != 1.0)
-            || file.unsigned("llama.attention.sliding_window").is_some_and(|n| n > 0)
+            || file
+                .float("llama.rope.scale_linear")
+                .is_some_and(|n| n != 1.0)
+            || file
+                .unsigned("llama.attention.sliding_window")
+                .is_some_and(|n| n > 0)
         {
-            return Err(invalid("scaled RoPE or sliding-window attention is not supported"));
+            return Err(invalid(
+                "scaled RoPE or sliding-window attention is not supported",
+            ));
         }
         if let Some(scaling) = file.text("llama.rope.scaling.type") {
             if scaling != "none" {
@@ -189,6 +195,13 @@ impl Llama {
         }
     }
 
+    pub fn context_size(&self) -> usize {
+        self.context
+    }
+    pub fn vocab_size(&self) -> usize {
+        self.vocab
+    }
+
     pub fn forward(&mut self, token: usize) -> io::Result<Vec<f32>> {
         if token >= self.vocab {
             return Err(invalid("token id outside vocabulary"));
@@ -272,6 +285,15 @@ impl Llama {
     }
 
     pub fn greedy(&mut self, prompt: &[usize], steps: usize) -> io::Result<Vec<usize>> {
+        self.greedy_until(prompt, steps, None)
+    }
+
+    pub fn greedy_until(
+        &mut self,
+        prompt: &[usize],
+        steps: usize,
+        eos: Option<usize>,
+    ) -> io::Result<Vec<usize>> {
         if prompt.is_empty() || steps == 0 {
             return Err(invalid("prompt and generation steps must be nonempty"));
         }
@@ -298,6 +320,9 @@ impl Llama {
                 .map(|(i, _)| i)
                 .ok_or_else(|| invalid("model produced no finite logits"))?;
             generated.push(token);
+            if Some(token) == eos {
+                break;
+            }
             if step + 1 < steps {
                 logits = self.forward(token)?;
             }

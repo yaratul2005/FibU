@@ -71,8 +71,8 @@ low-weight rule can still win when no stronger candidate exists.
 
 ## 9. Model Core — "What generates answers?"
 - **Code:** `src/model.rs`
-- **Purpose:** GGUF inspection and CPU Llama token-ID generation for supported tensor types. Text chat uses the bootstrap engine. See [GGUF inference](GGUF_INFERENCE.md).
-- **Use:** `fibu run --model <file.gguf>` · `fibu ask ...` (bootstrap path)
+- **Purpose:** GGUF inspection and CPU Llama text and token-ID generation for supported tensor types. See [GGUF inference](GGUF_INFERENCE.md).
+- **Use:** `fibu model chat <file.gguf>` · `fibu run --model <file.gguf>`
 - **Test:** `cargo test --release model` (GGUF magic accepted/rejected, empty prompt safe)
 - **Learn:** file-format validation and intellectual honesty in AI systems.
 

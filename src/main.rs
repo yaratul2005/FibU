@@ -18,12 +18,14 @@ mod learn;
 mod llama;
 mod memory;
 mod model;
+mod model_text;
 mod packed_bits;
 mod quantum;
 mod retrieval_bench;
 mod self_state;
 mod speech;
 mod tensor;
+mod tokenizer;
 mod vision;
 mod universe;
 mod validate;
@@ -87,13 +89,16 @@ fn print_help() {
     println!("  fibu self                       Introspection (binary, session, memory, rules, data, galaxy)");
     println!("  fibu ask <prompt...>            One-shot response (decision engine picks the source)");
     println!("  fibu chat                       Interactive chat REPL");
-    println!("  fibu run [--model <file.gguf>]  Validate model (if given) then chat");
+    println!("  fibu run [--model <file.gguf>]  Chat with a GGUF model or bootstrap engine");
     println!("  fibu decide <prompt...>         Show the decision trace for a prompt (dry run)");
     println!("  fibu teach <trigger> => <reply> Teach a self-learning rule");
     println!("  fibu rules                      List learned/taught rules with weights");
     println!("  fibu feedback <rule-id> good|bad Adjust a rule's weight from explicit feedback");
     println!("  fibu model inspect <file.gguf> Inspect GGUF metadata and tensor types");
     println!("  fibu model generate-tokens <file.gguf> <id,id,...> [--steps N] Greedy Llama decoding");
+    println!("  fibu model tokenize <file.gguf> <text> Print token IDs");
+    println!("  fibu model generate <file.gguf> <text> [--steps N] Generate text");
+    println!("  fibu model chat <file.gguf> [--steps N] Interactive GGUF chat");
     println!("  fibu bench retrieval <corpus.tsv> <queries.tsv> [--k N] [--repeat N] [--engine keyword|bm25]");
     println!("  fibu data search-bm25 <words...> Alias for indexed BM25 search");
     println!("  fibu data add <text...>         Add a chunk to the data cloud");
@@ -338,7 +343,12 @@ fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("info");
     if cmd == "model" {
-        if let Err(error) = model::command(&args[2..]) {
+        let result = if args.get(2).is_some_and(|s| matches!(s.as_str(), "tokenize" | "generate" | "chat")) {
+            model_text::command(&args[2..])
+        } else {
+            model::command(&args[2..])
+        };
+        if let Err(error) = result {
             eprintln!("error: {error}");
             std::process::exit(2);
         }
@@ -773,12 +783,13 @@ fn main() {
         "chat" => chat(&mut ctx),
         "run" => {
             if let Some(m) = &ctx.cfg.model_path.clone() {
-                match model::check_gguf(m) {
-                    Ok((size, ver)) => println!("GGUF header: {m} ({size} bytes, version bytes {ver:?}). Text chat uses the bootstrap engine; use model generate-tokens for Llama inference."),
-                    Err(e) => { eprintln!("error: {e}"); std::process::exit(2); }
+                if let Err(e) = model_text::chat_file(m, 32) {
+                    eprintln!("error: {e}");
+                    std::process::exit(2);
                 }
+            } else {
+                chat(&mut ctx);
             }
-            chat(&mut ctx);
         }
         other => {
             eprintln!("unknown command: {other}\n");

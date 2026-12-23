@@ -12,7 +12,7 @@ One standalone binary that runs a local LLM, remembers across sessions, and can 
 4. **Self-learning rules** (`src/learn.rs`) — explicit rules `id|trigger|response|weight|hits` in `fibu-rules.txt`. Taught rules start at weight 1.0; a prompt observed 3 times auto-promotes its last response into a rule (weight 0.8). Every rule hit reinforces the weight (+0.05, cap 5.0).
 5. **Data cloud** (`src/data.rs`) — local-first unified store: memory facts, rule responses, and added documents become searchable chunks `id|source|tags|text` in `fibu-data.txt`, ranked by word overlap. `FIBU_CLOUD_URL` marks where remote sync plugs in; offline is the default.
 6. **Decision algorithm** (`src/decision.rs`) — explainable action selection. Candidates (Clarify, UseMemory, UseRule, UseData, Bootstrap) are scored per prompt and the max wins; `fibu decide <prompt>` prints the full scoring trace.
-7. **Model backend** (`src/model.rs`, `src/gguf.rs`, `src/tensor.rs`, `src/llama.rs`) — a CPU Llama decoder supports token-ID generation for a subset of GGUF tensors. Text chat still uses the bootstrap engine. See [GGUF inference](GGUF_INFERENCE.md).
+7. **Model backend** (`src/model.rs`, `src/gguf.rs`, `src/tensor.rs`, `src/llama.rs`) — a CPU Llama decoder supports token-ID and text generation for a subset of GGUF tensors. Model chat uses a plain transcript. See [GGUF inference](GGUF_INFERENCE.md).
 
 ## How a prompt flows
 
@@ -29,6 +29,6 @@ The bootstrap engine labels its output as such. Learned rules and data chunks ar
 
 ## Next milestones
 
-- Add tokenization and decoding to connect GGUF inference to text chat.
+- Add model-specific chat templates and broader tokenizer support.
 - Remote sync transport for the data cloud behind `FIBU_CLOUD_URL`.
 - Streaming output, context window management, goals and tool use.

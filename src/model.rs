@@ -34,7 +34,6 @@ pub fn command(args: &[String]) -> Result<(), String> {
 }
 
 /// Validates a GGUF file header. Returns (size_bytes, version_bytes) on success.
-/// Full tensor inference lands behind this check in the next milestone.
 pub fn check_gguf(path: &str) -> Result<(u64, [u8; 4]), String> {
     let p = Path::new(path);
     if !p.exists() { return Err(format!("model file not found: {path}")); }
@@ -50,7 +49,7 @@ pub fn check_gguf(path: &str) -> Result<(u64, [u8; 4]), String> {
     Ok((meta.len(), ver))
 }
 
-/// Bootstrap engine used until the GGUF runner is wired in.
+/// Bootstrap engine used by commands without a GGUF model.
 /// It is deliberately honest: it reflects, recalls memory, and tracks self-state
 /// instead of pretending weights produced the text.
 pub fn generate(prompt: &str, memory_context: &str, self_name: &str, turn: u64) -> String {
@@ -68,7 +67,7 @@ pub fn generate(prompt: &str, memory_context: &str, self_name: &str, turn: u64) 
         return format!("Here is what I remember: {memory_context}");
     }
     let mem_note = if memory_context.is_empty() { String::new() } else { format!(" Drawing on memory: {memory_context}.") };
-    format!("[{self_name} bootstrap engine · turn {turn}] You said: \"{p}\".{mem_note} Full GGUF inference is the next milestone — this build proves the standalone binary, memory, and self-state loop end to end.")
+    format!("[{self_name} bootstrap engine · turn {turn}] You said: \"{p}\".{mem_note} Use fibu model generate with a supported GGUF file for weight-based text generation.")
 }
 
 #[cfg(test)]
