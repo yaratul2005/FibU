@@ -635,43 +635,61 @@ fn detect_conflict(new_text: &str, existing_text: &str) -> Option<String> {
     None
 }
 
-/// Choose an open zero-key engine using adaptive yield + exploration every 4th cycle.
-fn choose_engine(state: &AutoState, topic: &str, allowed: &[Engine], now: u64) -> Engine {
+/// Choose up to 3 independent open zero-key engines for the same topic so each
+/// cycle cross-verifies facts across domains (driving real Yellow -> Blue growth).
+fn choose_engines(state: &AutoState, topic: &str, allowed: &[Engine], now: u64) -> Vec<Engine> {
     let bn = auto_sources::has_bengali(topic);
-    let candidates: Vec<Engine> = allowed
+    let mut candidates: Vec<Engine> = allowed
         .iter()
         .copied()
         .filter(|e| e.is_available() && (!bn || e.is_bengali_friendly()))
         .collect();
     if candidates.is_empty() {
-        return if bn { Engine::WikipediaBn } else { Engine::WikipediaEn };
+        return vec![if bn { Engine::WikipediaBn } else { Engine::WikipediaEn }];
     }
-    // Always try untried engines first for honest coverage.
-    for e in &candidates {
-        if state.engines.get(e.name()).map(|s| s.attempts).unwrap_or(0) == 0 {
-            return *e;
+    // Prioritize untried engines, then highest yield + staleness bonus.
+    candidates.sort_by(|a, b| {
+        let score = |e: &Engine| {
+            let st = state.engines.get(e.name()).cloned().unwrap_or_default();
+            if st.attempts == 0 {
+                return 100.0;
+            }
+            let yield_r = st.chunks_added as f64 / st.attempts.max(1) as f64;
+            let age = now.saturating_sub(st.last_unix) as f64 / 30.0;
+            let err_pen = (st.errors as f64) * 0.15 / st.attempts.max(1) as f64;
+            yield_r + age.min(1.5) - err_pen
+        };
+        score(b).partial_cmp(&score(a)).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    // Guarantee at least one encyclopedia + one structured/research source when available.
+    let mut picked = Vec::new();
+    let preferred_order = if bn {
+        vec![Engine::WikipediaBn, Engine::Wikidata, Engine::Searxng]
+    } else {
+        vec![
+            Engine::WikipediaEn,
+            Engine::Wikidata,
+            if state.cycles % 2 == 0 { Engine::OpenAlex } else { Engine::Arxiv },
+            Engine::Searxng,
+        ]
+    };
+    for p in preferred_order {
+        if candidates.contains(&p) && !picked.contains(&p) {
+            picked.push(p);
+            if picked.len() >= 3 {
+                return picked;
+            }
         }
     }
-    // Round-robin exploration on every 3rd cycle or prefer least recently used with yield boost.
-    if state.cycles % 3 == 0 {
-        return *candidates
-            .iter()
-            .min_by_key(|e| state.engines.get(e.name()).map(|s| s.last_unix).unwrap_or(0))
-            .unwrap();
+    for c in candidates {
+        if !picked.contains(&c) {
+            picked.push(c);
+            if picked.len() >= 3 {
+                break;
+            }
+        }
     }
-    *candidates
-        .iter()
-        .max_by(|a, b| {
-            let score = |e: &Engine| {
-                let st = state.engines.get(e.name()).cloned().unwrap_or_default();
-                let yield_r = st.chunks_added as f64 / st.attempts.max(1) as f64;
-                let age = now.saturating_sub(st.last_unix) as f64 / 30.0;
-                let err_pen = (st.errors as f64) * 0.15 / st.attempts.max(1) as f64;
-                yield_r + age.min(1.5) - err_pen
-            };
-            score(a).partial_cmp(&score(b)).unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .unwrap()
+    picked
 }
 
 /// Analyze one accepted chunk against existing atoms for corroboration, conflict,
@@ -926,74 +944,90 @@ fn run_one_cycle(cfg: &Config, allowed: &[Engine]) -> Result<Option<String>, Str
         return Ok(Some(state.last_summary));
     };
 
-    let engine = choose_engine(&state, &topic, allowed, now);
+    let engines = choose_engines(&state, &topic, allowed, now);
     state.last_topic = topic.clone();
-    state.last_engine = engine.name().into();
-    let st = state.engines.entry(engine.name().to_string()).or_default();
-    st.attempts += 1;
-    st.last_unix = now;
+    state.last_engine = engines
+        .iter()
+        .map(|e| e.name())
+        .collect::<Vec<_>>()
+        .join("+");
 
     // Also advance one due registered HTTPS source from harness if available.
     let harness_msg = research::step(&mut harness, &mut data);
 
-    let (mut added, mut dup, mut denied, mut leads) = (0usize, 0usize, 0usize, 0usize);
-    match auto_sources::search(engine, &topic) {
-        Ok(items) => {
-            let mut got_any = false;
-            for item in items {
-                got_any = true;
-                for link in &item.discovered_topics {
-                    if state.enqueue(link, 45, engine.name()) {
-                        leads += 1;
+    let (mut added, mut dup, mut denied, mut leads, mut hits) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    let mut errs: Vec<String> = Vec::new();
+    for engine in &engines {
+        let st = state.engines.entry(engine.name().to_string()).or_default();
+        st.attempts += 1;
+        st.last_unix = now;
+        match auto_sources::search(*engine, &topic) {
+            Ok(items) => {
+                let mut eng_added = 0usize;
+                let mut got_any = false;
+                for item in items {
+                    got_any = true;
+                    for link in &item.discovered_topics {
+                        if state.enqueue(link, 45, engine.name()) {
+                            leads += 1;
+                        }
                     }
-                }
-                for piece in research::chunks(&item.text).into_iter().take(6) {
-                    if data.chunks.len() >= state.max_chunks {
-                        break;
-                    }
-                    if !validate::validate_text(&piece).is_accept() {
-                        denied += 1;
-                        continue;
-                    }
-                    match data.add_checked(&piece, &item.source_url) {
-                        AddOutcome::Added(id) => {
-                            added += 1;
-                            analyze_and_promote(
-                                &mut state,
-                                &mut data,
-                                &mut learn,
-                                &mut galaxy,
-                                id,
-                                &piece,
-                                &item.domain,
-                                &item.title,
-                                now,
-                            );
-                            for t in extract_topics(&piece, 3) {
-                                if state.enqueue(&t, 32, "extracted") {
-                                    leads += 1;
+                    for piece in research::chunks(&item.text).into_iter().take(6) {
+                        if data.chunks.len() >= state.max_chunks {
+                            break;
+                        }
+                        if !validate::validate_text(&piece).is_accept() {
+                            denied += 1;
+                            continue;
+                        }
+                        match data.add_checked(&piece, &item.source_url) {
+                            AddOutcome::Added(id) => {
+                                added += 1;
+                                eng_added += 1;
+                                analyze_and_promote(
+                                    &mut state,
+                                    &mut data,
+                                    &mut learn,
+                                    &mut galaxy,
+                                    id,
+                                    &piece,
+                                    &item.domain,
+                                    &item.title,
+                                    now,
+                                );
+                                for t in extract_topics(&piece, 3) {
+                                    if state.enqueue(&t, 32, "extracted") {
+                                        leads += 1;
+                                    }
                                 }
                             }
+                            _ => dup += 1,
                         }
-                        _ => dup += 1,
                     }
                 }
+                if got_any {
+                    hits += 1;
+                    let st = state.engines.entry(engine.name().to_string()).or_default();
+                    st.successes += 1;
+                    st.chunks_added += eng_added as u64;
+                }
             }
-            if got_any {
-                state.mark_topic_done(&topic);
+            Err(e) => {
                 let st = state.engines.entry(engine.name().to_string()).or_default();
-                st.successes += 1;
-                st.chunks_added += added as u64;
+                st.errors += 1;
+                let pid = err_log.record("auto", &format!("{}: {e}", engine.name()));
+                errs.push(format!("{} [{pid}]", engine.name()));
             }
-            state.last_summary = format!("+{added} added, {dup} dup, {denied} denied, +{leads} leads");
-        }
-        Err(e) => {
-            let st = state.engines.entry(engine.name().to_string()).or_default();
-            st.errors += 1;
-            let pid = err_log.record("auto", &format!("{}: {e}", engine.name()));
-            state.last_summary = format!("error [{pid}]: {e}");
         }
     }
+    if hits > 0 {
+        state.mark_topic_done(&topic);
+    }
+    state.last_summary = if errs.is_empty() {
+        format!("+{added} added, {dup} dup, {denied} denied, +{leads} leads ({hits}/{} engines)", engines.len())
+    } else {
+        format!("+{added} added, {dup} dup, +{leads} leads ({hits}/{} ok, err: {})", engines.len(), errs.join(","))
+    };
 
     state.cycles += 1;
     state.accepted_total += added as u64;
@@ -1011,9 +1045,9 @@ fn run_one_cycle(cfg: &Config, allowed: &[Engine]) -> Result<Option<String>, Str
 
     let (blue, yellow, q) = state.stage_counts();
     let mut line = format!(
-        "[{sid}] cycle {} · {} · \"{}\" -> {} | atoms B:{blue} Y:{yellow} Q:{q} | frontier {}",
+        "[{sid}] cycle {} · [{}] · \"{}\" -> {} | atoms B:{blue} Y:{yellow} Q:{q} | frontier {}",
         state.cycles,
-        engine.name(),
+        state.last_engine,
         topic,
         state.last_summary,
         state.pending_frontier().len()
@@ -1359,11 +1393,13 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
             }
             serve_brain(cfg, port)
         }
-        "run" => {
-            let mut cycles = 1u64;
-            let mut interval_ms = 5000u64;
+        "start" | "run" => {
+            // Default to an infinite self-enriching loop (--cycles 0) with zero manual input.
+            let mut cycles = 0u64;
+            let mut interval_ms = 4000u64;
             let mut max_chunks: Option<usize> = None;
             let mut local_path: Option<String> = None;
+            let mut export_path: Option<String> = None;
             let mut allowed: Vec<Engine> = Engine::ALL.to_vec();
             let mut i = 1;
             while i < args.len() {
@@ -1398,6 +1434,14 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
                         );
                         i += 2;
                     }
+                    "--export" => {
+                        export_path = Some(
+                            args.get(i + 1)
+                                .cloned()
+                                .ok_or("expected path for --export")?,
+                        );
+                        i += 2;
+                    }
                     "--engines" => {
                         let list = args
                             .get(i + 1)
@@ -1424,8 +1468,25 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
             }
             if let Some(lp) = local_path {
                 println!("{}", ingest_local_path(cfg, &lp)?);
+                if let Some(ref ep) = export_path {
+                    println!("{}", export_html(cfg, ep)?);
+                }
                 return Ok(());
             }
+            // Automatically classify any pre-existing data before starting the loop.
+            let existing_chunks = DataCloud::load(&cfg.data_path).chunks.len();
+            let classified = AutoState::load(&cfg.auto_path).atoms.len();
+            if existing_chunks > classified {
+                println!("{}", analyze_existing(cfg)?);
+            }
+            println!(
+                "auto brain started ({}; stop with Ctrl+C or `fibu auto pause`)",
+                if cycles == 0 {
+                    "infinite self-enriching loop".to_string()
+                } else {
+                    format!("{cycles} cycle(s)")
+                }
+            );
             let mut done = 0u64;
             loop {
                 match run_one_cycle(cfg, &allowed)? {
@@ -1434,6 +1495,9 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
                         println!("auto brain is paused; exiting loop (use: fibu auto resume)");
                         break;
                     }
+                }
+                if let Some(ref ep) = export_path {
+                    let _ = export_html(cfg, ep);
                 }
                 done = done.saturating_add(1);
                 if cycles != 0 && done >= cycles {
@@ -1444,7 +1508,7 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
             Ok(())
         }
         _ => Err(
-            "usage: fibu auto status|pause|resume|enqueue <topic>|analyze|run [--cycles N] [--interval-ms N] [--engines list] [--max-chunks N] [--local path]|export <file.html>|serve [--port 8766]"
+            "usage: fibu auto start|run [--cycles N] [--interval-ms N] [--export brain.html] [--engines list] [--max-chunks N] [--local path]|status|pause|resume|enqueue <topic>|analyze|export <file.html>|serve [--port 8766]"
                 .into(),
         ),
     }
@@ -1547,5 +1611,17 @@ mod tests {
         assert!(msg.contains("1 added"));
         let status = AutoState::load(&cfg.auto_path).status();
         assert!(status.contains("yellow harnessing: 1"));
+    }
+
+    #[test]
+    fn selects_multiple_independent_engines_per_cycle() {
+        let cfg = temp_cfg("engines");
+        let state = AutoState::load(&cfg.auto_path);
+        let picked = choose_engines(&state, "quantum mechanics", &Engine::ALL, 100);
+        assert!(picked.len() >= 2, "expected multi-engine cross-verification, got {:?}", picked);
+        assert!(picked.contains(&Engine::WikipediaEn));
+        assert!(picked.contains(&Engine::Wikidata));
+        let bn_picked = choose_engines(&state, "বিজ্ঞান", &Engine::ALL, 100);
+        assert!(bn_picked.contains(&Engine::WikipediaBn));
     }
 }

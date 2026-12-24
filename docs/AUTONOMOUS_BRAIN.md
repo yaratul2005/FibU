@@ -40,19 +40,23 @@ No paid API keys are required. FibU uses the optional system `curl` executable, 
 # Build with optional C/C++ native packed-bits kernel
 cargo build --release --features native-bits
 
-# Inspect status, pause/resume, or steer curiosity
+# ONE COMMAND — zero manual input, infinite multi-engine self-enrichment loop!
+# Each cycle queries up to 3 independent keyless engines on the same topic,
+# cross-checks them to turn yellow atoms blue, extracts new leads, and auto-updates brain.html.
+./target/release/fibu auto start --export brain.html
+
+# Bounded test run (e.g. 10 cycles) or stop anytime with Ctrl+C / pause
+./target/release/fibu auto start --cycles 10 --interval-ms 3000 --export brain.html
 ./target/release/fibu auto status
-./target/release/fibu auto enqueue "general relativity"
 ./target/release/fibu auto pause
 ./target/release/fibu auto resume
 
-# Run 10 autonomous cycles (use --cycles 0 for an infinite resumable loop)
-./target/release/fibu auto run --cycles 10 --interval-ms 4000
+# Optional: steer curiosity manually if you want a specific topic prioritized
+./target/release/fibu auto enqueue "general relativity"
 
-# Restrict engines or analyze local text offline
-./target/release/fibu auto run --cycles 4 --engines wikipedia-en,wikidata,openalex,arxiv
-./target/release/fibu auto run --local data/example.txt
+# Optional: analyze existing local data or run offline
 ./target/release/fibu auto analyze
+./target/release/fibu auto run --local data/example.txt
 
 # Visualize live in a browser or export a standalone Kaggle HTML snapshot
 ./target/release/fibu auto serve --port 8766

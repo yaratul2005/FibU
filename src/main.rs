@@ -130,7 +130,7 @@ fn print_help() {
     println!("  fibu brain                      Brain status (auto-collect, visual, vault, errors)");
     println!("  fibu vault lock|unlock          Seal / open knowledge (FIBU_VAULT_KEY)");
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
-    println!("  fibu auto status|pause|resume|enqueue|analyze|run|export|serve  Zero-key autonomous learning loop & brain");
+    println!("  fibu auto start|status|pause|resume|enqueue|analyze|export|serve  Zero-key autonomous loop & brain");
     println!("  fibu life status|pause|resume|run|evaluate|recall|feedback  Persistent heartbeat and retrieval learning");
     println!("  fibu cosmos sync|seed|explore|serve|export|flag|restore  Knowledge galaxies");
     println!("  fibu space [--once] [--fps N]  Full-screen binary universe");
