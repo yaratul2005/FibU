@@ -122,3 +122,51 @@ The index is rebuilt on each process start when first searched.
 
 To compare engines on Kaggle, append `--engine bm25` to the benchmark
 command above. Use `--engine keyword` for the original full scan.
+
+## Phase 1 split and repeat protocol
+
+Use an independently labeled corpus and query TSV. Keep at least 200
+questions in the total benchmark and represent unanswerable questions with
+`-` in the relevance-ID column.
+
+Split a corpus and query file deterministically:
+
+```sh
+python3 tools/split_benchmark.py data/bench/corpus.tsv data/bench/queries.tsv data/bench/split
+```
+
+This creates a shared corpus plus teaching (50%), development (25%), and
+final (25%) query files. The final file must not be used for learning or
+tuning.
+
+Run the BM25 baseline and repeat the quality check:
+
+```sh
+python3 tools/benchmark_repeat.py target/release/fibu \
+  data/bench/split/corpus.tsv data/bench/split/final.tsv --engine bm25 --k 5
+```
+
+The repeat tool requires both quality passes to produce identical correct,
+wrong, unknown, top-1, recall, and MRR scores. On Windows, use
+`target\release\fibu.exe`. Report the baseline and every rerun; latency is
+machine-dependent and should not be treated as a quality gain.
+
+## Phase 1 local baseline
+
+The SciFact BEIR split has 5,183 documents and 300 official test queries.
+Training/development tuning must use the official 809-query train split,
+with the test split kept untouched for the final check.
+
+Measured on Windows with the BM25 engine at `k=5`, `repeat=1`:
+
+| Metric | Result |
+|---|---:|
+| Correct | 164 (54.67%) |
+| Wrong | 136 (45.33%) |
+| Unknown | 0 |
+| Top-1 accuracy | 0.5467 |
+| Recall@5 | 0.7243 |
+| MRR@5 | 0.6241 |
+
+Two identical benchmark runs produced the same quality scores. This baseline
+is a fixed reference until a later phase changes retrieval behavior.

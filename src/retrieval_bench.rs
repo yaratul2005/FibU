@@ -9,6 +9,7 @@ use std::time::Instant;
 struct Query {
     expected: HashSet<u64>,
     text: String,
+    unanswerable: bool,
 }
 
 fn rows<'a>(body: &'a str, kind: &str) -> Result<Vec<(usize, &'a str, &'a str)>, String> {
@@ -56,6 +57,11 @@ fn parse_queries(body: &str, chunks: &[Chunk]) -> Result<Vec<Query>, String> {
     let mut queries = Vec::new();
     for (line, key, text) in rows(body, "queries")? {
         let mut expected = HashSet::new();
+        let unanswerable = key == "-";
+        if unanswerable {
+            queries.push(Query { expected, text: text.to_string(), unanswerable: true });
+            continue;
+        }
         for item in key.split(',') {
             let id = item
                 .trim()
@@ -71,6 +77,7 @@ fn parse_queries(body: &str, chunks: &[Chunk]) -> Result<Vec<Query>, String> {
         queries.push(Query {
             expected,
             text: text.to_string(),
+            unanswerable: false,
         });
     }
     Ok(queries)
@@ -111,15 +118,21 @@ fn evaluate(chunks: &[Chunk], queries: &[Query], k: usize, repeat: usize, bm25: 
         }
     };
     // Warm up and score each query once. Timing covers search calls only.
-    let (mut top1, mut recall, mut reciprocal) = (0usize, 0.0, 0.0);
+    let (mut correct, mut wrong, mut unknown) = (0usize, 0usize, 0usize);
+    let (mut recall, mut reciprocal) = (0.0, 0.0);
     for query in queries {
         let hits = search(&query.text);
-        if hits
-            .first()
-            .map(|(c, _)| query.expected.contains(&c.id))
-            .unwrap_or(false)
-        {
-            top1 += 1;
+        let first = hits.first().map(|(c, _)| c.id);
+        if query.unanswerable {
+            if hits.is_empty() { unknown += 1; } else { wrong += 1; }
+            continue;
+        }
+        if first.is_none() {
+            unknown += 1;
+        } else if first.is_some_and(|id| query.expected.contains(&id)) {
+            correct += 1;
+        } else {
+            wrong += 1;
         }
         let found = hits
             .iter()
@@ -152,8 +165,14 @@ fn evaluate(chunks: &[Chunk], queries: &[Query], k: usize, repeat: usize, bm25: 
         .unwrap_or_else(|| "unavailable".into());
     let engine = if bm25 { "bm25" } else { "keyword" };
     format!(
-        "FibU retrieval benchmark\nengine={engine}; index_build_ms={build_ms:.3}\nchunks={}; text_bytes={bytes}; queries={}; k={k}; repeats={repeat}\ntop1_accuracy={:.4}; recall@{k}={:.4}; mrr@{k}={:.4}\nlatency_ms mean={mean:.3} p50={:.3} p95={:.3}\nsearches_per_second={:.2}\nprocess_peak_rss_kib={rss}",
-        chunks.len(), queries.len(), top1 as f64 / count, recall / count, reciprocal / count,
+        "FibU retrieval benchmark\nengine={engine}; index_build_ms={build_ms:.3}\nchunks={}; text_bytes={bytes}; queries={}; k={k}; repeats={repeat}\ncorrect={correct}; wrong={wrong}; unknown={unknown}; correct_rate={:.4}; wrong_rate={:.4}; unknown_rate={:.4}\ntop1_accuracy={:.4}; recall@{k}={:.4}; mrr@{k}={:.4}\nlatency_ms mean={mean:.3} p50={:.3} p95={:.3}\nsearches_per_second={:.2}\nprocess_peak_rss_kib={rss}",
+        chunks.len(), queries.len(),
+        correct as f64 / count,
+        wrong as f64 / count,
+        unknown as f64 / count,
+        correct as f64 / count,
+        recall / count,
+        reciprocal / count,
         percentile(&times, 50), percentile(&times, 95),
         times.len() as f64 / elapsed.max(f64::MIN_POSITIVE)
     )
@@ -220,5 +239,14 @@ mod tests {
         let chunks = parse_corpus("1\tfirst text").unwrap();
         assert!(parse_queries("2\tunknown", &chunks).is_err());
         assert!(parse_queries("1,1\trepeated", &chunks).is_err());
+    }
+
+    #[test]
+    fn reports_unanswerable_questions_as_unknown_or_wrong() {
+        let chunks = parse_corpus("1\tMars has red soil").unwrap();
+        let queries = parse_queries("-\tquantum teleportation", &chunks).unwrap();
+        let report = evaluate(&chunks, &queries, 1, 1, false);
+        assert!(report.contains("unknown=1"));
+        assert!(report.contains("wrong=0"));
     }
 }
