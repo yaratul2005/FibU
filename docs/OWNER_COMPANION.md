@@ -2,6 +2,14 @@
 
 The companion is a turn-taking conversation mode. It uses Windows Desktop Speech for recognition and spoken replies, with an optional local OpenCV camera observer. It can answer topic questions from the local data cloud or, when enabled, Wikipedia summaries. No language model is required.
 
+## Kaggle browser companion
+
+Open the [Kaggle companion notebook](../notebooks/FibU_Owner_Companion_Kaggle.ipynb) in an interactive Kaggle session, enable notebook internet, and run its cells. The notebook builds FibU in the Kaggle session and links the browser controls to FibU through a Jupyter kernel communication channel. You need a browser with Web Speech recognition and synthesis. Speech recognition support varies by browser.
+
+Click **Start voice conversation** to enable browser recognition. Click **Start camera** to give the browser permission and send reduced-size JPEG frames to Kaggle for OpenCV face count, brightness and motion checks. The camera stops when you click **Stop camera** or say **Camera off**. Frames are handled in memory in the Kaggle session and are not saved. Browser speech services may process audio outside the notebook. The text box works when browser speech or media permissions are unavailable.
+
+Saved owner details live in fibu-owner.txt under /kaggle/working/FibU and share FibU's existing owner-memory behavior. Kaggle session storage is temporary. Save the file or notebook output if you want to preserve those details beyond the session. Wikipedia receives topic search terms when the notebook enables internet lookup.
+
 ## Start on Windows
 
 Install Rust 1.89 or newer and build from the repository root.

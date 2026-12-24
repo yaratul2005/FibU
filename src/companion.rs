@@ -5,7 +5,7 @@ mod devices;
 mod dialogue;
 
 use crate::config::Config;
-use devices::{Camera, Voice};
+use devices::{decode, Camera, Voice};
 use dialogue::{Action, Dialogue, Owner};
 use std::{
     fs,
@@ -237,6 +237,7 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
         Some("start") => session(cfg, &args[1..], true),
         Some("chat") => session(cfg, &args[1..], false),
+        Some("serve") => serve(cfg, &args[1..]),
         Some("devices") => {
             let list = devices::devices()?;
             if list.is_empty() {
@@ -263,8 +264,115 @@ pub fn command(cfg: &Config, args: &[String]) -> Result<(), String> {
             }
             _ => Err("usage: companion owner list|forget".into()),
         },
-        _ => Err("usage: companion start|chat|devices|owner".into()),
+        _ => Err("usage: companion start|chat|serve|devices|owner".into()),
     }
+}
+
+fn serve(cfg: &Config, args: &[String]) -> Result<(), String> {
+    let options = Options::parse(args)?;
+    let _lock = OwnerLock::acquire()?;
+    let mut dialogue = Dialogue::new(options.internet)?;
+    let mut stdout = io::stdout().lock();
+    writeln!(
+        stdout,
+        "GREETING|{}",
+        crate::binary::bytes_to_hex(dialogue.greeting().as_bytes())
+    )
+    .and_then(|_| stdout.flush())
+    .map_err(|e| e.to_string())?;
+    for line in io::stdin().lock().lines() {
+        let line = line.map_err(|e| e.to_string())?;
+        if line == "TICK" {
+            if let Some(text) = dialogue.explore(cfg) {
+                writeln!(
+                    stdout,
+                    "IDLE|{}",
+                    crate::binary::bytes_to_hex(text.as_bytes())
+                )
+            } else {
+                writeln!(stdout, "IDLE|")
+            }
+            .and_then(|_| stdout.flush())
+            .map_err(|e| e.to_string())?;
+            continue;
+        }
+        let fields: Vec<_> = line.splitn(5, '|').collect();
+        if fields.len() != 5 || fields[0] != "USER" {
+            writeln!(stdout, "ERR|{}", crate::binary::bytes_to_hex(b"protocol"))
+                .and_then(|_| stdout.flush())
+                .map_err(|e| e.to_string())?;
+            continue;
+        }
+        let (faces, brightness, motion) = (
+            fields[1].parse::<usize>(),
+            fields[2].parse::<u8>(),
+            fields[3].parse::<u8>(),
+        );
+        let observation = if fields[1] == "-" {
+            None
+        } else {
+            match (faces, brightness, motion) {
+                (Ok(faces), Ok(brightness), Ok(motion)) if brightness <= 100 && motion <= 100 => {
+                    Some(devices::Observation {
+                        faces,
+                        brightness,
+                        motion,
+                    })
+                }
+                _ => {
+                    writeln!(
+                        stdout,
+                        "ERR|{}",
+                        crate::binary::bytes_to_hex(b"observation")
+                    )
+                    .and_then(|_| stdout.flush())
+                    .map_err(|e| e.to_string())?;
+                    continue;
+                }
+            }
+        };
+        let text = match decode(fields[4]) {
+            Ok(text) => text,
+            Err(_) => {
+                writeln!(stdout, "ERR|{}", crate::binary::bytes_to_hex(b"text"))
+                    .and_then(|_| stdout.flush())
+                    .map_err(|e| e.to_string())?;
+                continue;
+            }
+        };
+        match dialogue.turn(&text, observation.as_ref(), cfg) {
+            Ok(Action::Reply(text)) => writeln!(
+                stdout,
+                "REPLY|{}",
+                crate::binary::bytes_to_hex(text.as_bytes())
+            ),
+            Ok(Action::Camera(on)) => writeln!(
+                stdout,
+                "REPLY|{}",
+                crate::binary::bytes_to_hex(
+                    if on { "Camera on." } else { "Camera off." }.as_bytes()
+                )
+            ),
+            Ok(Action::Stop(text)) => {
+                writeln!(
+                    stdout,
+                    "STOP|{}",
+                    crate::binary::bytes_to_hex(text.as_bytes())
+                )
+                .map_err(|e| e.to_string())?;
+                stdout.flush().map_err(|e| e.to_string())?;
+                break;
+            }
+            Err(error) => writeln!(
+                stdout,
+                "ERR|{}",
+                crate::binary::bytes_to_hex(error.as_bytes())
+            ),
+        }
+        .and_then(|_| stdout.flush())
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 #[cfg(test)]
 mod tests {

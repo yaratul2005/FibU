@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn decode(s: &str) -> Result<String, String> {
+pub(super) fn decode(s: &str) -> Result<String, String> {
     if !s.is_ascii() {
         return Err("invalid device message".into());
     }

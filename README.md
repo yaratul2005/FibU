@@ -12,11 +12,11 @@
 
 # FibU
 
-The optional [Owner Companion](docs/OWNER_COMPANION.md) adds Windows voice conversation, local camera observations and source-linked Wikipedia lookups.
+The optional [Owner Companion](docs/OWNER_COMPANION.md) adds voice conversation, camera observations and source-linked Wikipedia lookups on Windows and Kaggle.
 
 ### Owner Companion on Windows and Kaggle
 
-The current live voice mode uses Windows Desktop Speech. Local camera observation uses Python and OpenCV. On Windows, build and start it with
+On Windows, build and start voice conversation and local camera observation with
 
 ```powershell
 cargo build --release
@@ -24,9 +24,9 @@ python -m pip install opencv-python
 .\target\release\fibu.exe companion start --internet --camera 0
 ```
 
-Kaggle runs the binary remotely. Its notebook process cannot directly access your laptop microphone or webcam. The Windows speech adapter does not run on Kaggle. Browser microphone and camera capture with a connection to FibU would be needed for live notebook voice and video. That browser bridge is not implemented yet.
+For Kaggle, open and run the [FibU Owner Companion notebook](notebooks/FibU_Owner_Companion_Kaggle.ipynb) in an interactive session with Internet enabled. The notebook builds FibU in its session and displays browser voice, text and camera controls. Your browser handles speech input and playback. When you enable the camera, small frames are sent to the Kaggle kernel for face count, brightness and motion analysis. Frames are processed in memory and are not saved. Internet searches send topic terms to Wikipedia.
 
-You can run the text companion on Kaggle. With Rust 1.89 or newer available and notebook internet enabled for cloning and Wikipedia lookups, run these cells.
+The Kaggle bridge depends on the notebook editor exposing its Jupyter kernel to notebook output and allowing browser microphone and camera permissions. If those permissions are blocked, the notebook still offers text chat. You can also run the text companion directly in a notebook cell.
 
 ```python
 !git clone https://github.com/yaratul2005/FibU.git

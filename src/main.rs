@@ -130,7 +130,7 @@ fn print_help() {
     println!("  fibu life status|pause|resume|run|evaluate|recall|feedback  Persistent heartbeat and retrieval learning");
     println!("  fibu cosmos sync|seed|explore|serve|export|flag|restore  Knowledge galaxies");
     println!("  fibu space [--once] [--fps N]  Full-screen binary universe");
-    println!("  fibu companion start|chat|devices|owner  Owner conversation and camera");
+    println!("  fibu companion start|chat|serve|devices|owner  Owner conversation and camera");
     println!("  fibu cortex run|status|watch|review|rate|accept|ingest|show|export  Continuous multimodal collection");
     println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
     println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
