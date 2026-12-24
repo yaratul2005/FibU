@@ -15,6 +15,7 @@ pub struct Config {
     pub errors_path: String,
     pub life_path: String,
     pub auto_path: String,
+    pub forge_path: String,
 }
 
 impl Config {
@@ -32,6 +33,7 @@ impl Config {
         let errors_path = env::var("FIBU_ERRORS").unwrap_or_else(|_| "fibu-errors.txt".to_string());
         let life_path = env::var("FIBU_LIFE").unwrap_or_else(|_| "fibu-life.txt".to_string());
         let auto_path = env::var("FIBU_AUTO").unwrap_or_else(|_| "fibu-auto.txt".to_string());
-        Self { model_path, memory_path, self_path, rules_path, data_path, galaxy_path, harness_path, void_path, errors_path, universe_path, hardware_path, life_path, auto_path }
+        let forge_path = env::var("FIBU_FORGE").unwrap_or_else(|_| "fibu-forge".to_string());
+        Self { model_path, memory_path, self_path, rules_path, data_path, galaxy_path, harness_path, void_path, errors_path, universe_path, hardware_path, life_path, auto_path, forge_path }
     }
 }

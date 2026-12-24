@@ -15,6 +15,8 @@ mod data;
 mod decision;
 mod dna;
 mod errors;
+mod forge;
+mod forge_tasks;
 mod galaxy;
 mod gpu;
 mod gguf;
@@ -111,6 +113,7 @@ fn print_help() {
     println!("  fibu model tokenize <file.gguf> <text> Print token IDs");
     println!("  fibu model generate <file.gguf> <text> [--steps N] Generate text");
     println!("  fibu model chat <file.gguf> [--steps N] Interactive GGUF chat");
+    println!("  fibu forge status|init|verify|ingest|selftest  Verify candidate C/C++ code against test oracles");
     println!("  fibu bench retrieval <corpus.tsv> <queries.tsv> [--k N] [--repeat N] [--engine keyword|bm25]");
     println!("  fibu data search-bm25 <words...> Alias for indexed BM25 search");
     println!("  fibu data add <text...>         Add a chunk to the data cloud");
@@ -448,6 +451,13 @@ fn main() {
     }
     if cmd == "life" {
         if let Err(error) = life::command(&cfg, &args[2..]) {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+        return;
+    }
+    if cmd == "forge" {
+        if let Err(error) = forge::command(&cfg, &args[2..]) {
             eprintln!("error: {error}");
             std::process::exit(2);
         }

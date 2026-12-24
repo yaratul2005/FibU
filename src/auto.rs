@@ -1537,6 +1537,7 @@ mod tests {
             errors_path: p("errors.txt"),
             life_path: p("life.txt"),
             auto_path: p("auto.txt"),
+            forge_path: p("forge"),
         }
     }
 
