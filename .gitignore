@@ -27,3 +27,5 @@ fibu-cortex/
 fibu-owner.txt
 fibu-owner.txt.tmp
 fibu-owner.txt.lock
+fibu-neuro.tsv
+fibu-neuro.tsv.*.tmp

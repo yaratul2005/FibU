@@ -180,6 +180,7 @@ fn session(cfg: &Config, args: &[String], spoken: bool) -> Result<(), String> {
                     continue;
                 }
             };
+            crate::neuro::observe(cfg, &input, "owner-dialogue", 0.35);
             match action {
                 Action::Reply(text) => display(&mut voice, &text)?,
                 Action::Stop(text) => {
@@ -340,7 +341,14 @@ fn serve(cfg: &Config, args: &[String]) -> Result<(), String> {
                 continue;
             }
         };
-        match dialogue.turn(&text, observation.as_ref(), cfg) {
+        let action = dialogue.turn(&text, observation.as_ref(), cfg);
+        crate::neuro::observe(
+            cfg,
+            &text,
+            if action.is_ok() { "owner-dialogue" } else { "owner-error" },
+            if action.is_ok() { 0.35 } else { 0.9 },
+        );
+        match action {
             Ok(Action::Reply(text)) => writeln!(
                 stdout,
                 "REPLY|{}",

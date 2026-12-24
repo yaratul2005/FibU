@@ -86,6 +86,7 @@ The full project context lives in Markdown beside this README:
 - [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) - use and test guidelines: exact commands, expected output, and the acceptance summary for community testers.
 - [docs/UNIVERSE_BIGBANG.md](docs/UNIVERSE_BIGBANG.md)
 - [docs/HARDWARE_SYNC.md](docs/HARDWARE_SYNC.md) - hardware sync, auto-detection, capabilities, issue checks, and guarded free-hand driver access. - the Universe coordinator, simulated quantum process, calibration units, unlock stages, and the BigBang trigger (99% power at full unlock).
+- [docs/NEURO_RUNTIME.md](docs/NEURO_RUNTIME.md) - realtime neural matrix, context routing, possibility scores and scoped self-repair.
 - Deep specs: [Architecture](docs/ARCHITECTURE.md) - [Development](docs/DEVELOPMENT.md) - [Data Enrichment](docs/DATA_ENRICHMENT.md) - [DNA/RNA Model](docs/DNA_RNA_MODEL.md) - [Galaxy Model](docs/GALAXY_MODEL.md) - [Algorithms and Datapaths](docs/ALGORITHMS_AND_DATAPATHS.md) - [Nebula Eye](docs/NEBULA_EYE.md)
 
 ## Visual System
@@ -195,6 +196,7 @@ prompt
   -> remember? store fact + data chunk
   -> validate contributor input
   -> decision scores: rule / data / memory / bootstrap
+  -> neural matrix records context, activation, uncertainty and chosen route
   -> answer from the winning source
   -> reinforce a rule hit, or observe for future auto-learning
 ```
@@ -229,6 +231,7 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 
 | Command | Purpose |
 |---|---|
+| fibu neuro status/think/run/reset | Inspect the recurrent brain matrix, live context, simulated quantum units, FODM and self-repair |
 | `fibu self` | Show identity, memory, rules, data, and galaxy state |
 | `fibu ask <prompt...>` | Ask one question |
 | `fibu chat` | Start the interactive REPL |
@@ -263,6 +266,8 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu life status/run/pause/resume` | Inspect and control the persistent heartbeat |
 
 Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RULES`, `FIBU_DATA`, `FIBU_GALAXY`, `FIBU_HARNESS`, and `FIBU_CLOUD_URL`.
+
+Neural state defaults to fibu-neuro.tsv. Set FIBU_NEURO to choose a different state file.
 
 ## Universe and BigBang at a Glance
 

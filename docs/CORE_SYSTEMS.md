@@ -83,6 +83,14 @@ low-weight rule can still win when no stronger candidate exists.
 - **Test:** `cargo test --release brain` (vault roundtrip, wrong-key rejection)
 - **Learn:** system health aggregation and why encryption needs integrity, not just secrecy.
 
+## Neural Logic Runtime — "What is active right now?"
+
+- **Code:** src/neuro.rs · **State:** fibu-neuro.tsv or the path in FIBU_NEURO
+- **Purpose:** Eight-node recurrent matrix, binary activation pattern, prompt context routing, bounded working-memory fingerprints, a decision-confidence wave, simulated quantum units, and local self-repair/error counts.
+- **Use:** fibu neuro status · fibu neuro think prompt · fibu neuro run
+- **Scope:** The quantum units reuse FibU's classical simulator. The wave and matrix are inspectable state indicators. The fixer owns only the neural-state file and values.
+- **Learn:** recurrent matrix updates, bounded state, uncertainty-aware routing, and fault containment. See [NEURO_RUNTIME.md](NEURO_RUNTIME.md).
+
 ## 11. Endless Void Core — "What keeps me hungry?"
 - **Code:** `src/void.rs` · **State:** `fibu-void.txt`
 - **Purpose:** The realtime hunger loop. Each cycle is a **BlackSID** (`BLACKS-000001`...): crawl harness files + roots, enrich everything (validate -> DNA -> anti-dup), sustain errors, persist counters. `--cycles 0` loops until Ctrl+C.

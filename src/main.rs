@@ -26,6 +26,7 @@ mod llama;
 mod memory;
 mod model;
 mod model_text;
+mod neuro;
 mod packed_bits;
 mod quantum;
 mod retrieval_bench;
@@ -131,6 +132,7 @@ fn print_help() {
     println!("  fibu cosmos sync|seed|explore|serve|export|flag|restore  Knowledge galaxies");
     println!("  fibu space [--once] [--fps N]  Full-screen binary universe");
     println!("  fibu companion start|chat|serve|devices|owner  Owner conversation and camera");
+    println!("  fibu neuro status|think|run|reset  Neural matrix, context and FODM coordinator");
     println!("  fibu cortex run|status|watch|review|rate|accept|ingest|show|export  Continuous multimodal collection");
     println!("  fibu errors [diagnose <text>]  Problem dictionary and sustained error log");
     println!("  fibu binary encode|decode       Pure binary toolkit (text <-> bits)");
@@ -160,12 +162,16 @@ fn handle_prompt(ctx: &mut Ctx, prompt: &str) -> String {
     if let Some(rest) = p.strip_prefix("remember ") {
         let fact = rest.trim();
         if let validate::Verdict::Deny(r) = validate::validate_text(fact) {
+            let reason = r.join("; ");
+            ctx.errors.record("memory", &reason);
+            neuro::observe(&ctx.cfg, p, "memory-denied", 0.9);
             ctx.state.total_turns += 1;
             ctx.state.save(&ctx.cfg.self_path);
-            return format!("DENIED ({})", r.join("; "));
+            return format!("DENIED ({reason})");
         }
         ctx.mem.remember(fact);
         ctx.data.add(fact, "memory");
+        neuro::observe(&ctx.cfg, p, "memory-write", 0.0);
         ctx.state.total_turns += 1;
         ctx.state.save(&ctx.cfg.self_path);
         return format!("Stored in my persistent memory: \"{fact}\"");
@@ -174,6 +180,7 @@ fn handle_prompt(ctx: &mut Ctx, prompt: &str) -> String {
     let rule = ctx.learn.find(p).cloned();
     let data_hits = ctx.data.search(p, 3);
     let d = decision::decide(p, rule.as_ref(), &data_hits, is_memory_intent(p));
+    neuro::observe(&ctx.cfg, p, &format!("{:?}", d.action), (1.0 - d.score).clamp(0.0, 1.0));
     ctx.state.total_turns += 1;
     ctx.state.save(&ctx.cfg.self_path);
 
@@ -388,6 +395,13 @@ fn main() {
     let cfg = Config::load(model_arg);
     if cmd == "companion" {
         if let Err(error) = companion::command(&cfg, &args[2..]) {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+        return;
+    }
+    if cmd == "neuro" {
+        if let Err(error) = neuro::command(&cfg, &args[2..]) {
             eprintln!("error: {error}");
             std::process::exit(2);
         }
