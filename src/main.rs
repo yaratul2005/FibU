@@ -499,6 +499,22 @@ fn main() {
                         }
                     }
                 }
+                Some("add-source") if args.len() >= 5 => {
+                    let source = args[3].trim();
+                    let text = args[4..].join(" ");
+                    if source.is_empty() || source.len() > 512 || source.contains('|') {
+                        println!("usage: fibu data add-source <source-url> <fact...>");
+                    } else {
+                        match validate::validate_text(&text) {
+                            validate::Verdict::Accept => match ctx.data.add_checked(&text, source) {
+                                data::AddOutcome::Added(id) => println!("ACCEPTED — added chunk #{id} from {source}"),
+                                data::AddOutcome::Duplicate(id) => println!("DUPLICATE — chunk #{id} already stores this fact"),
+                                data::AddOutcome::NearDuplicate(id, score) => println!("NEAR-DUPLICATE — chunk #{id} is similar ({score:.2})"),
+                            },
+                            verdict => println!("{}", verdict.describe()),
+                        }
+                    }
+                }
                 Some("search" | "search-bm25") => {
                     let q = args[3..].join(" ");
                     let hits = ctx.data.search_bm25(&q, 5);
@@ -511,7 +527,7 @@ fn main() {
                 }
                 Some("stats") => println!("{}", ctx.data.stats()),
                 Some("sync") => println!("{}", ctx.data.sync_status()),
-                _ => println!("usage: fibu data add|search|list|stats|sync"),
+                _ => println!("usage: fibu data add|add-source|search|list|stats|sync"),
             }
         }
         "dna" => {

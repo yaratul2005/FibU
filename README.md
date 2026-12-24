@@ -12,7 +12,7 @@
 
 # FibU
 
-The optional [Owner Companion](docs/OWNER_COMPANION.md) adds voice conversation, camera observations and source-linked Wikipedia lookups on Windows and Kaggle.
+The optional [Owner Companion](docs/OWNER_COMPANION.md) adds voice conversation, camera observations and source-linked research on Windows and Kaggle. Its Kaggle notebook can host a live galaxy web view through an authenticated ngrok HTTPS tunnel.
 
 ### Owner Companion on Windows and Kaggle
 
@@ -24,9 +24,7 @@ python -m pip install opencv-python
 .\target\release\fibu.exe companion start --internet --camera 0
 ```
 
-For Kaggle, open and run the [FibU Owner Companion notebook](notebooks/FibU_Owner_Companion_Kaggle.ipynb) in an interactive session with Internet enabled. The notebook builds FibU in its session and displays browser voice, text and camera controls. Your browser handles speech input and playback. When you enable the camera, small frames are sent to the Kaggle kernel for face count, brightness and motion analysis. Frames are processed in memory and are not saved. Internet searches send topic terms to Wikipedia.
-
-The Kaggle bridge depends on the notebook editor exposing its Jupyter kernel to notebook output and allowing browser microphone and camera permissions. If those permissions are blocked, the notebook still offers text chat. You can also run the text companion directly in a notebook cell.
+For Kaggle, open and run the [FibU Owner Companion notebook](notebooks/FibU_Owner_Companion_Kaggle.ipynb) in a private interactive session with Internet enabled. Save a rotated ngrok token in Kaggle Secrets under the label `ngrokauth`; the notebook reads it without printing it and displays a private HTTPS pairing link. Keep that link private. The full-screen browser galaxy reads persisted FibU state, and unanswered questions trigger concurrent Wikipedia, Wikidata and OpenAlex lookups. Validated, deduplicated results can be stored as galaxy planets. Browser speech services may process recognition audio; camera frames go to Kaggle for in-memory analysis. FibU compute runs in Kaggle, while the page only reports browser CPU/WebGPU availability and does not claim access to the laptop's native hardware.
 
 ```python
 !git clone https://github.com/yaratul2005/FibU.git

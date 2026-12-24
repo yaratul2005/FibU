@@ -1,12 +1,17 @@
 """Transient Jupyter Comm adapter for the FibU browser companion notebook."""
 import atexit
 import base64
+import json
+import re
 import subprocess
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 
 class KaggleCompanion:
-    def __init__(self, binary="./target/release/fibu", internet=True):
+    def __init__(self, binary="./target/release/fibu", internet=True, kernel_comm=True):
         command = [binary, "companion", "serve"]
         if internet:
             command.append("--internet")
@@ -29,9 +34,10 @@ class KaggleCompanion:
             self.close()
             raise RuntimeError("FibU companion did not start: " + (error or line))
         self.greeting = bytes.fromhex(line[9:]).decode("utf-8")
-        get_ipython().kernel.comm_manager.register_target(
-            "fibu_owner_companion", self.open_comm
-        )
+        if kernel_comm:
+            get_ipython().kernel.comm_manager.register_target(
+                "fibu_owner_companion", self.open_comm
+            )
         atexit.register(self.close)
 
     def open_comm(self, comm, _open_msg):
@@ -44,7 +50,8 @@ class KaggleCompanion:
         kind = data.get("type")
         if kind == "frame":
             try:
-                self.process_frame(data["image"])
+                with self.lock:
+                    self.process_frame(data["image"])
                 if self.comm:
                     self.comm.send({"type": "camera", "active": True})
             except Exception as error:
@@ -53,42 +60,197 @@ class KaggleCompanion:
                     self.comm.send({"type": "camera_error", "text": str(error)})
             return
         if kind == "camera_off":
-            self.observation = None
-            self.previous_gray = None
+            with self.lock:
+                self.observation = None
+                self.previous_gray = None
             return
         if kind not in ("text", "tick"):
             return
+        result = self.tick() if kind == "tick" else self.turn(data.get("text", ""))
+        if result and self.comm:
+            self.comm.send(result)
+
+    def _request(self, request):
+        self.process.stdin.write(request + "\n")
+        self.process.stdin.flush()
+        line = self.process.stdout.readline().strip()
+        status, _, payload = line.partition("|")
+        text = bytes.fromhex(payload).decode("utf-8") if payload else ""
+        if status == "ERR":
+            raise RuntimeError(text)
+        return {
+            "type": "reply" if status in ("REPLY", "STOP") else status.lower(),
+            "text": text,
+            "stop": status == "STOP",
+        }
+
+    def turn(self, text):
+        text = text.strip()
+        if not text:
+            return None
         with self.lock:
+            observation = self.observation
+            if text.casefold() == "camera off":
+                observation = None
+                self.observation = None
+                self.previous_gray = None
+            fields = "-|-|-" if observation is None else "|".join(map(str, observation))
+            result = self._request(
+                "USER|" + fields + "|" + text.encode("utf-8").hex()
+            )
+        if result["type"] != "reply":
+            return result
+        source = self._save_answer(result["text"])
+        if self._needs_research(result["text"]):
+            evidence = self.research(text)
+            if evidence:
+                result["text"] = self._present_evidence(evidence)
+            else:
+                result["text"] += " I searched three public sources and could not verify a useful match. Could you rephrase the topic?"
+        if source:
+            result["knowledge_added"] = source
+        return result
+
+    def tick(self):
+        with self.lock:
+            result = self._request("TICK")
+        if result["text"]:
+            source = self._save_answer(result["text"])
+            if source:
+                result["knowledge_added"] = source
+        return result
+
+    @staticmethod
+    def _needs_research(text):
+        lower = text.lower()
+        return any(
+            phrase in lower
+            for phrase in (
+                "could not find a matching source",
+                "could you name the topic another way",
+                "i am listening. you can ask me",
+            )
+        )
+
+    def _persist_fact(self, text, source):
+        fact = " ".join(text.split())[:1800]
+        if len(fact) < 4 or "|" in source:
+            return None
+        result = subprocess.run(
+            [self.process.args[0], "data", "add-source", source, *fact.split()],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        if result.returncode or "ACCEPTED" not in result.stdout:
+            return None
+        galaxy = subprocess.run(
+            [self.process.args[0], "galaxy", "add", *fact.split()],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        return result.stdout.strip() if galaxy.returncode == 0 else None
+
+    def _save_answer(self, text):
+        match = re.search(r"^(About .+?) Source: (https?://\S+)\. Would you like to hear more\?$", text)
+        if not match:
+            return None
+        return self._persist_fact(match.group(1), match.group(2))
+
+    @staticmethod
+    def _fetch_json(url):
+        request = Request(
+            url,
+            headers={"User-Agent": "FibU/0.7 (https://github.com/yaratul2005/FibU)"},
+        )
+        with urlopen(request, timeout=10) as response:
+            return json.loads(response.read(1_000_001).decode("utf-8"))
+
+    @classmethod
+    def _wiki_agent(cls, query):
+        params = urlencode({
+            "action": "query", "generator": "search", "gsrsearch": query,
+            "gsrlimit": 1, "prop": "extracts|info", "exintro": 1,
+            "explaintext": 1, "inprop": "url", "format": "json",
+            "formatversion": 2,
+        })
+        data = cls._fetch_json("https://en.wikipedia.org/w/api.php?" + params)
+        pages = data.get("query", {}).get("pages", [])
+        if not pages or not pages[0].get("extract"):
+            return None
+        page = pages[0]
+        summary = page["extract"].split(". ", 2)[0].strip()
+        if not summary.endswith("."):
+            summary += "."
+        return {"agent": "Wikipedia", "text": summary[:360], "source": page.get("fullurl", "")}
+
+    @classmethod
+    def _wikidata_agent(cls, query):
+        params = urlencode({
+            "action": "wbsearchentities", "search": query,
+            "language": "en", "format": "json", "limit": 1,
+        })
+        data = cls._fetch_json("https://www.wikidata.org/w/api.php?" + params)
+        results = data.get("search", [])
+        if not results:
+            return None
+        item = results[0]
+        description = item.get("description", "").strip()
+        if not description:
+            return None
+        return {
+            "agent": "Wikidata",
+            "text": (item.get("label", "") + " — " + description)[:360],
+            "source": item.get("concepturi", ""),
+        }
+
+    @classmethod
+    def _openalex_agent(cls, query):
+        params = urlencode({"search": query, "per-page": 1, "select": "id,title,publication_year"})
+        data = cls._fetch_json("https://api.openalex.org/works?" + params)
+        results = data.get("results", [])
+        if not results:
+            return None
+        work = results[0]
+        title = work.get("title", "")
+        year = work.get("publication_year")
+        if not title:
+            return None
+        return {
+            "agent": "OpenAlex",
+            "text": f"Research result: {title}" + (f" ({year})" if year else ""),
+            "source": work.get("id", ""),
+        }
+
+    def research(self, query):
+        query = " ".join(query.split())[:180]
+        agents = (self._wiki_agent, self._wikidata_agent, self._openalex_agent)
+        found = []
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = [pool.submit(agent, query) for agent in agents]
             try:
-                if kind == "tick":
-                    request = "TICK"
-                else:
-                    text = data.get("text", "").strip()
-                    if not text:
-                        return
-                    observation = self.observation
-                    if text.casefold() == "camera off":
-                        observation = None
-                        self.observation = None
-                        self.previous_gray = None
-                    fields = "-|-|-" if observation is None else "|".join(map(str, observation))
-                    request = "USER|" + fields + "|" + text.encode("utf-8").hex()
-                self.process.stdin.write(request + "\n")
-                self.process.stdin.flush()
-                line = self.process.stdout.readline().strip()
-                status, _, payload = line.partition("|")
-                text = bytes.fromhex(payload).decode("utf-8") if payload else ""
-                if status == "ERR":
-                    raise RuntimeError(text)
-                if self.comm:
-                    self.comm.send({
-                        "type": "reply" if status in ("REPLY", "STOP") else status.lower(),
-                        "text": text,
-                        "stop": status == "STOP",
-                    })
-            except Exception as error:
-                if self.comm:
-                    self.comm.send({"type": "error", "text": str(error)})
+                completed = as_completed(futures, timeout=15)
+                for future in completed:
+                    try:
+                        item = future.result()
+                    except Exception:
+                        continue
+                    if item and item["text"] and item["source"]:
+                        found.append(item)
+            except TimeoutError:
+                pass
+        for item in found:
+            self._persist_fact(item["text"], item["source"])
+        return found
+
+    @staticmethod
+    def _present_evidence(evidence):
+        parts = ["I asked independent knowledge agents to research that because my first lookup missed."]
+        parts.extend(f"{item['agent']}: {item['text']} Source: {item['source']}" for item in evidence)
+        if len(evidence) >= 2:
+            parts.append("These are separately attributed results. Compare the sources before treating them as agreement.")
+        return " ".join(parts)
 
     def process_frame(self, data_url):
         import cv2
