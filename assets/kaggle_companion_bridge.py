@@ -104,9 +104,12 @@ class KaggleCompanion:
         if self._needs_research(result["text"]):
             evidence = self.research(text)
             if evidence:
-                result["text"] = self._present_evidence(evidence)
+                result["text"] = self._present_evidence(evidence, bengali=self._is_bengali(text))
             else:
-                result["text"] += " I searched three public sources and could not verify a useful match. Could you rephrase the topic?"
+                if self._is_bengali(text):
+                    result["text"] += " তিনটি প্রকাশ্য উৎসেও নির্ভরযোগ্য মিল পাইনি। বিষয়টি অন্যভাবে বলতে পারো?"
+                else:
+                    result["text"] += " I searched three public sources and could not verify a useful match. Could you rephrase the topic?"
         if source:
             result["knowledge_added"] = source
         return result
@@ -127,10 +130,15 @@ class KaggleCompanion:
             phrase in lower
             for phrase in (
                 "could not find a matching source",
-                "could you name the topic another way",
-                "i am listening. you can ask me",
+                "i am listening. ask me a question",
+                "বিশ্বকোষ বা আমার সংরক্ষিত তথ্যে এখনো মিল পাইনি",
+                "আমি শুনছি। তুমি বাংলায় প্রশ্ন করতে পারো",
             )
         )
+
+    @staticmethod
+    def _is_bengali(text):
+        return any("\u0980" <= char <= "\u09ff" for char in text)
 
     def _persist_fact(self, text, source):
         fact = " ".join(text.split())[:1800]
@@ -153,7 +161,9 @@ class KaggleCompanion:
         return result.stdout.strip() if galaxy.returncode == 0 else None
 
     def _save_answer(self, text):
-        match = re.search(r"^(About .+?) Source: (https?://\S+)\. Would you like to hear more\?$", text)
+        match = re.search(r"^(I found information about .+?) Source: (https?://\S+)\. You can ask me .+$", text)
+        if not match:
+            match = re.search(r"^(.*?) উৎস: (https?://\S+)।", text)
         if not match:
             return None
         return self._persist_fact(match.group(1), match.group(2))
@@ -175,7 +185,8 @@ class KaggleCompanion:
             "explaintext": 1, "inprop": "url", "format": "json",
             "formatversion": 2,
         })
-        data = cls._fetch_json("https://en.wikipedia.org/w/api.php?" + params)
+        host = "bn.wikipedia.org" if cls._is_bengali(query) else "en.wikipedia.org"
+        data = cls._fetch_json("https://" + host + "/w/api.php?" + params)
         pages = data.get("query", {}).get("pages", [])
         if not pages or not pages[0].get("extract"):
             return None
@@ -245,11 +256,11 @@ class KaggleCompanion:
         return found
 
     @staticmethod
-    def _present_evidence(evidence):
-        parts = ["I asked independent knowledge agents to research that because my first lookup missed."]
-        parts.extend(f"{item['agent']}: {item['text']} Source: {item['source']}" for item in evidence)
+    def _present_evidence(evidence, bengali=False):
+        parts = ["প্রথম খোঁজে উত্তর না পেয়ে আমি কয়েকটি স্বাধীন উৎসে খুঁজেছি।" if bengali else "I searched independent public sources after my first lookup missed."]
+        parts.extend(f"{item['agent']} বলছে: {item['text']} উৎস: {item['source']}" if bengali else f"{item['agent']}: {item['text']} Source: {item['source']}" for item in evidence)
         if len(evidence) >= 2:
-            parts.append("These are separately attributed results. Compare the sources before treating them as agreement.")
+            parts.append("এগুলো আলাদা উৎসের ফল; মিল আছে মানেই নিশ্চিত সত্য নয়।" if bengali else "These are separate source results; matching results do not by themselves prove a claim.")
         return " ".join(parts)
 
     def process_frame(self, data_url):

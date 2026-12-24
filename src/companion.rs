@@ -85,11 +85,9 @@ fn display(voice: &mut Option<Voice>, text: &str) -> Result<(), String> {
     println!("FibU: {text}");
     if let Some(v) = voice {
         let spoken = if let Some((body, _)) = text.split_once(" Source: ") {
-            if text.ends_with("Would you like to hear more?") {
-                format!("{body} Would you like to hear more?")
-            } else {
-                body.to_string()
-            }
+            body.to_string()
+        } else if let Some((body, _)) = text.split_once(" উৎস: ") {
+            body.to_string()
         } else {
             text.to_string()
         };
@@ -101,6 +99,10 @@ fn session(cfg: &Config, args: &[String], spoken: bool) -> Result<(), String> {
     let options = Options::parse(args)?;
     let _lock = OwnerLock::acquire()?;
     let mut dialogue = Dialogue::new(options.internet)?;
+    dialogue.bengali = options
+        .language
+        .as_deref()
+        .is_some_and(|language| language.starts_with("bn"));
     println!(
         "Owner session · microphone {} · camera {} · internet {}",
         if spoken { "on during listening" } else { "off" },
@@ -345,7 +347,11 @@ fn serve(cfg: &Config, args: &[String]) -> Result<(), String> {
         crate::neuro::observe(
             cfg,
             &text,
-            if action.is_ok() { "owner-dialogue" } else { "owner-error" },
+            if action.is_ok() {
+                "owner-dialogue"
+            } else {
+                "owner-error"
+            },
             if action.is_ok() { 0.35 } else { 0.9 },
         );
         match action {
