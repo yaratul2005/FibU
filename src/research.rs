@@ -22,6 +22,15 @@ pub fn valid_url(url: &str) -> bool {
 }
 
 pub(crate) fn fetch(url: &str) -> Result<String, String> {
+    fetch_inner(url, false)
+}
+
+/// Fetch HTTPS text or XML API payloads (e.g. arXiv Atom feeds), still rejecting HTML pages.
+pub(crate) fn fetch_allow_xml(url: &str) -> Result<String, String> {
+    fetch_inner(url, true)
+}
+
+fn fetch_inner(url: &str, allow_xml: bool) -> Result<String, String> {
     if !valid_url(url) {
         return Err("expected an HTTPS URL".into());
     }
@@ -80,7 +89,7 @@ pub(crate) fn fetch(url: &str) -> Result<String, String> {
         .take(512)
         .collect::<String>()
         .to_lowercase();
-    if head.starts_with("<") || head.contains("<html") {
+    if head.contains("<html") || (!allow_xml && head.starts_with('<')) || (allow_xml && head.starts_with("<!doctype")) {
         return Err("expected plain text, received markup".into());
     }
     Ok(body.to_string())

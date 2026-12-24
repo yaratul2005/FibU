@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FibU — Living Atom Brain</title>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: rgba(6, 12, 24, 0.72);
+    --border: rgba(120, 195, 255, 0.22);
+    --blue: #38b6ff;
+    --blue-deep: #1565ff;
+    --cyan: #8ce4ff;
+    --gold: #ffbe40;
+    --amber: #ff8c1a;
+    --quarantine: #ff4d6d;
+    --text: #e8f1ff;
+    --muted: #8ea4c4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+
+  .hud { position: fixed; top: 14px; left: 14px; z-index: 10; background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(8px); border-radius: 12px; padding: 12px 14px; min-width: 248px; max-width: 310px; pointer-events: auto; }
+  .brand { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .brand h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
+  .badge { font-size: 10px; padding: 2px 7px; border-radius: 99px; border: 1px solid rgba(255,190,64,0.45); color: var(--gold); text-transform: uppercase; letter-spacing: 0.06em; }
+  .sub { font-size: 11px; color: var(--muted); margin-bottom: 10px; line-height: 1.35; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+  .stat { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 8px; padding: 6px 8px; }
+  .stat .v { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .v-blue { color: var(--blue); }
+  .v-gold { color: var(--gold); }
+  .v-white { color: #f5f9ff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .last { font-size: 10.5px; color: #b7c9e6; line-height: 1.35; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 7px; word-break: break-word; }
+
+  .controls { position: fixed; top: 14px; right: 14px; z-index: 10; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 340px; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 99px; padding: 6px 11px; font-size: 11px; cursor: pointer; backdrop-filter: blur(8px); transition: all 0.15s ease; }
+  button:hover { border-color: var(--cyan); }
+  button.active { background: rgba(56,182,255,0.22); border-color: var(--blue); color: #fff; }
+  button.active.gold { background: rgba(255,190,64,0.2); border-color: var(--gold); color: #ffe7ad; }
+
+  .inspector { position: fixed; bottom: 14px; right: 14px; z-index: 10; background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(8px); border-radius: 12px; padding: 12px 14px; width: 320px; max-width: calc(100vw - 28px); display: none; }
+  .inspector.show { display: block; }
+  .inspector h2 { font-size: 13px; margin-bottom: 4px; color: #fff; }
+  .inspector .meta { font-size: 10px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .inspector p { font-size: 11.5px; color: #d5e3f9; line-height: 1.45; margin-bottom: 6px; word-break: break-word; }
+  .inspector .src { font-size: 10px; color: var(--muted); word-break: break-all; }
+
+  .hint { position: fixed; bottom: 14px; left: 14px; z-index: 10; font-size: 10.5px; color: rgba(180,205,240,0.65); background: rgba(0,0,0,0.45); padding: 4px 10px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.08); }
+</style>
+</head>
+<body>
+<canvas id="brain"></canvas>
+
+<div class="hud">
+  <div class="brand">
+    <h1>FibU Brain</h1>
+    <span class="badge" id="modeBadge">LIVE</span>
+  </div>
+  <div class="sub">
+    <span class="dot" style="background:var(--blue);box-shadow:0 0 8px var(--blue)"></span>Blue: persona &amp; verified mesh<br>
+    <span class="dot" style="background:var(--gold);box-shadow:0 0 8px var(--gold)"></span>Yellow: new harnessing stage
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="v v-blue" id="sBlue">0</div><div class="k">Blue Atoms</div></div>
+    <div class="stat"><div class="v v-gold" id="sYellow">0</div><div class="k">Yellow</div></div>
+    <div class="stat"><div class="v v-white" id="sFrontier">0</div><div class="k">Frontier</div></div>
+    <div class="stat"><div class="v v-blue" id="sRules">0</div><div class="k">Rules</div></div>
+    <div class="stat"><div class="v v-gold" id="sCycles">0</div><div class="k">Cycles</div></div>
+    <div class="stat"><div class="v v-white" id="sChunks">0</div><div class="k">Chunks</div></div>
+  </div>
+  <div class="legend">
+    <span><span class="dot" style="background:#fff"></span>Static Atom</span>
+    <span><span class="dot" style="background:var(--gold)"></span>Orbit</span>
+    <span><span class="dot" style="background:var(--quarantine)"></span>Review</span>
+  </div>
+  <div class="last" id="lastLine">Initializing neural canvas...</div>
+</div>
+
+<div class="controls">
+  <button id="fAll" class="active">All</button>
+  <button id="fBlue">Blue Persona</button>
+  <button id="fYellow" class="gold">Yellow Harness</button>
+  <button id="fOrbits" class="active gold">Orbits</button>
+  <button id="fSpin" class="active">Spin</button>
+</div>
+
+<div class="inspector" id="inspector">
+  <h2 id="iLabel">Atom</h2>
+  <div class="meta" id="iMeta">stage</div>
+  <p id="iText"></p>
+  <div class="src" id="iSrc"></div>
+</div>
+
+<div class="hint">Drag to rotate · Scroll to zoom · Click any atom to inspect</div>
+
+<script>
+const EMBEDDED_SNAPSHOT = __FIBU_BRAIN_SNAPSHOT__;
+
+const canvas = document.getElementById("brain");
+const ctx = canvas.getContext("2d");
+
+let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// Camera & interaction state
+let rotY = 0.42, rotX = 0.18, zoom = 1.0, autoSpin = true;
+let dragging = false, lastX = 0, lastY = 0, pointerX = -999, pointerY = -999;
+let filter = "all", showOrbits = true;
+let snapshot = null;
+let nodes3d = [], edges = [], projected = [];
+let hovered = null, selected = null;
+let filaments = [];
+let orbitParticles = [];
+let dust = [];
+
+function hashNum(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h / 4294967295;
+}
+
+// Generate ambient organic blue/gold filaments resembling the super-intel brain shell.
+function buildFilaments(seedScale) {
+  filaments = [];
+  const count = 42;
+  for (let i = 0; i < count; i++) {
+    const isBlue = i < 27; // Blue persona dome dominates; golden waves intersect it.
+    const phi0 = (i / count) * Math.PI * 2 + (isBlue ? 0.6 : -0.4);
+    const tilt = isBlue ? ((i % 7) - 3) * 0.28 : ((i % 5) - 2) * 0.22;
+    const freq = 2 + (i % 4);
+    const rBase = isBlue ? 0.44 + (i % 9) * 0.055 : 0.30 + (i % 7) * 0.085;
+    const pts = [];
+    const steps = 48;
+    for (let s = 0; s <= steps; s++) {
+      const t = (s / steps) * Math.PI * 2;
+      const lobe = isBlue
+        ? 1 + 0.18 * Math.sin(t * freq + phi0) + 0.12 * Math.cos(t * 3 - phi0)
+        : 1 + 0.12 * Math.sin(t * (freq + 1) + phi0 * 1.3);
+      const r = rBase * lobe * (0.88 + seedScale * 0.12);
+      const x = Math.cos(t) * r - (isBlue ? 0.11 : -0.10);
+      const z = Math.sin(t) * r;
+      const y = Math.sin(t * 2 + phi0) * (isBlue ? 0.36 : 0.22) + x * Math.sin(tilt);
+      pts.push({ x, y, z });
+    }
+    filaments.push({ isBlue, pts, phase: phi0, speed: 0.4 + (i % 5) * 0.12 });
+  }
+}
+
+// Orbiting energy streams along tilted yellow & blue rings.
+function buildOrbitParticles() {
+  orbitParticles = [];
+  for (let r = 0; r < 5; r++) {
+    const isGold = r < 3;
+    const tiltX = isGold ? -0.42 + r * 0.22 : 0.55 - r * 0.12;
+    const tiltZ = isGold ? 0.34 - r * 0.16 : -0.45 + r * 0.14;
+    const radius = isGold ? 0.88 + r * 0.14 : 0.96 + (r - 3) * 0.16;
+    const n = isGold ? 58 : 40;
+    for (let i = 0; i < n; i++) {
+      orbitParticles.push({
+        isGold, tiltX, tiltZ, radius,
+        angle: (i / n) * Math.PI * 2 + Math.random() * 0.12,
+        speed: (isGold ? 0.0042 : -0.0031) * (0.7 + (i % 4) * 0.14),
+        size: 0.9 + (i % 5) * 0.36,
+        alpha: 0.28 + (i % 7) * 0.09
+      });
+    }
+  }
+  dust = [];
+  for (let i = 0; i < 140; i++) {
+    const u = Math.random() * Math.PI * 2;
+    const v = Math.acos(2 * Math.random() - 1);
+    const rad = 0.2 + Math.pow(Math.random(), 0.7) * 1.18;
+    dust.push({
+      x: Math.sin(v) * Math.cos(u) * rad,
+      y: Math.cos(v) * rad * 0.82,
+      z: Math.sin(v) * Math.sin(u) * rad,
+      isGold: Math.random() < 0.42,
+      size: 0.6 + Math.random() * 1.4,
+      twinkle: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+function applySnapshot(data) {
+  snapshot = data;
+  const m = data.meta || {};
+  document.getElementById("sBlue").textContent = (m.blue || 0) + (m.rules || 0) + (m.memories || 0);
+  document.getElementById("sYellow").textContent = m.yellow || 0;
+  document.getElementById("sFrontier").textContent = m.frontier || 0;
+  document.getElementById("sRules").textContent = m.rules || 0;
+  document.getElementById("sCycles").textContent = m.cycles || 0;
+  document.getElementById("sChunks").textContent = m.chunks || 0;
+  document.getElementById("lastLine").textContent = m.paused
+    ? "PAUSED · " + (m.lastSummary || "awaiting resume")
+    : (m.lastEngine ? `[${m.lastEngine}] ${m.lastTopic} — ${m.lastSummary}` : (m.lastSummary || "Ready — run fibu auto run"));
+
+  // Map atoms into 3D space: Blue persona clusters on left/inner sphere, Yellow harnessing arcs outward/right.
+  const atoms = data.atoms || [];
+  nodes3d = atoms.map((a, idx) => {
+    const h1 = hashNum(a.hash || a.id);
+    const h2 = hashNum((a.id || "") + "#2");
+    const h3 = hashNum((a.id || "") + "#3");
+    let theta = h1 * Math.PI * 2;
+    let phi = Math.acos(2 * h2 - 1);
+    const rad = a.orbit || 0.6;
+    if (a.stage === "blue") {
+      theta = (Math.PI * 0.45) + h1 * Math.PI * 1.35; // Bias left-inner blue hemisphere like the visual
+    } else if (a.stage === "yellow" || a.stage === "frontier") {
+      theta = (-Math.PI * 0.55) + h1 * Math.PI * 1.3; // Bias right-outer golden harness waves
+    }
+    const flatten = a.stage === "frontier" ? 0.34 : 0.78;
+    const x = Math.sin(phi) * Math.cos(theta) * rad + (a.stage === "blue" ? -0.09 : a.stage === "yellow" ? 0.08 : 0);
+    const y = Math.cos(phi) * rad * flatten;
+    const z = Math.sin(phi) * Math.sin(theta) * rad;
+    return { ...a, idx, x, y, z, pulse: h3 * Math.PI * 2 };
+  });
+  edges = data.edges || [];
+  buildFilaments(Math.min(1, ((m.chunks || 0) + (m.blue || 0) * 2) / 60));
+}
+
+buildFilaments(0.4);
+buildOrbitParticles();
+
+if (EMBEDDED_SNAPSHOT) {
+  document.getElementById("modeBadge").textContent = "SNAPSHOT";
+  applySnapshot(EMBEDDED_SNAPSHOT);
+} else {
+  async function poll() {
+    try {
+      const r = await fetch("/api/brain", { cache: "no-store" });
+      if (r.ok) applySnapshot(await r.json());
+    } catch (_) {}
+  }
+  poll();
+  setInterval(poll, 5000);
+}
+
+function project(x, y, z, scale) {
+  const cy = Math.cos(rotY), sy = Math.sin(rotY);
+  const cx = Math.cos(rotX), sx = Math.sin(rotX);
+  const rx = x * cy - z * sy;
+  const rz1 = x * sy + z * cy;
+  const ry = y * cx - rz1 * sx;
+  const rz = y * sx + rz1 * cx;
+  const dist = 2.95;
+  const persp = dist / (dist + rz + 0.35);
+  return {
+    sx: W * 0.5 + rx * scale * persp,
+    sy: H * 0.5 + ry * scale * persp,
+    rz,
+    persp
+  };
+}
+
+function rotateTilt(x, y, z, tx, tz) {
+  const cx = Math.cos(tx), sx = Math.sin(tx);
+  const y1 = y * cx - z * sx;
+  const z1 = y * sx + z * cx;
+  const cz = Math.cos(tz), sz = Math.sin(tz);
+  return { x: x * cz - y1 * sz, y: x * sz + y1 * cz, z: z1 };
+}
+
+function matchesFilter(stage) {
+  if (filter === "all") return true;
+  if (filter === "blue") return stage === "blue";
+  if (filter === "yellow") return stage === "yellow" || stage === "frontier" || stage === "quarantine";
+  return true;
+}
+
+function drawRing(tiltX, tiltZ, radius, color, width, scale, t) {
+  ctx.beginPath();
+  const segs = 96;
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const wobble = 1 + 0.025 * Math.sin(a * 4 + t * 0.9);
+    const p3 = rotateTilt(Math.cos(a) * radius * wobble, 0, Math.sin(a) * radius * wobble, tiltX, tiltZ);
+    const p = project(p3.x, p3.y, p3.z, scale);
+    if (i === 0) ctx.moveTo(p.sx, p.sy); else ctx.lineTo(p.sx, p.sy);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+function render(now) {
+  const t = now * 0.001;
+  if (autoSpin && !dragging) rotY += 0.0019;
+
+  const scale = Math.min(W, H) * 0.36 * zoom;
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle deep ambient aura (blue left, gold right)
+  ctx.globalCompositeOperation = "lighter";
+  const gBlue = ctx.createRadialGradient(W * 0.43, H * 0.48, 8, W * 0.43, H * 0.48, scale * 1.15);
+  gBlue.addColorStop(0, "rgba(40,145,255,0.16)");
+  gBlue.addColorStop(0.55, "rgba(20,90,255,0.06)");
+  gBlue.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = gBlue;
+  ctx.fillRect(0, 0, W, H);
+
+  const gGold = ctx.createRadialGradient(W * 0.54, H * 0.53, 6, W * 0.54, H * 0.53, scale * 0.95);
+  gGold.addColorStop(0, "rgba(255,190,55,0.22)");
+  gGold.addColorStop(0.5, "rgba(255,130,25,0.08)");
+  gGold.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = gGold;
+  ctx.fillRect(0, 0, W, H);
+
+  // 1. Organic Blue & Gold neural filaments (the living brain pattern)
+  for (const f of filaments) {
+    if (filter === "blue" && !f.isBlue) continue;
+    if (filter === "yellow" && f.isBlue) continue;
+    ctx.beginPath();
+    for (let i = 0; i < f.pts.length; i++) {
+      const q = f.pts[i];
+      const wave = Math.sin(t * f.speed + i * 0.25 + f.phase) * 0.018;
+      const p = project(q.x + wave, q.y - wave * 0.6, q.z, scale);
+      if (i === 0) ctx.moveTo(p.sx, p.sy); else ctx.lineTo(p.sx, p.sy);
+    }
+    ctx.strokeStyle = f.isBlue ? "rgba(56,178,255,0.11)" : "rgba(255,186,58,0.10)";
+    ctx.lineWidth = f.isBlue ? 1.1 : 1.0;
+    ctx.stroke();
+  }
+
+  // 2. Central golden-white super-intel core
+  const pulse = 1 + 0.08 * Math.sin(t * 2.1);
+  const coreP = project(0, 0, 0, scale);
+  const coreGrad = ctx.createRadialGradient(coreP.sx, coreP.sy, 1, coreP.sx, coreP.sy, scale * 0.34 * pulse);
+  coreGrad.addColorStop(0, "rgba(255,250,210,0.95)");
+  coreGrad.addColorStop(0.18, "rgba(255,198,64,0.72)");
+  coreGrad.addColorStop(0.42, "rgba(255,135,20,0.22)");
+  coreGrad.addColorStop(0.75, "rgba(56,170,255,0.08)");
+  coreGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath();
+  ctx.arc(coreP.sx, coreP.sy, scale * 0.34 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inner core crisp shells
+  drawRing(0.55 + t * 0.08, 0.22, 0.24 * pulse, "rgba(255,215,110,0.34)", 1.0, scale, t);
+  drawRing(-0.48 - t * 0.06, 0.65, 0.30 * pulse, "rgba(90,205,255,0.28)", 0.9, scale, t);
+
+  // 3. Tilted outer yellow/blue harnessing orbital rings
+  if (showOrbits) {
+    drawRing(-0.42, 0.34, 0.88, "rgba(255,190,64,0.32)", 1.4, scale, t);
+    drawRing(-0.20, 0.18, 1.02, "rgba(255,155,35,0.26)", 1.1, scale, t);
+    drawRing(0.02, 0.02, 1.16, "rgba(255,210,90,0.16)", 0.9, scale, t);
+    drawRing(0.55, -0.45, 0.96, "rgba(56,182,255,0.26)", 1.2, scale, t);
+    drawRing(0.43, -0.31, 1.12, "rgba(110,210,255,0.17)", 0.9, scale, t);
+
+    for (const op of orbitParticles) {
+      if (filter === "blue" && op.isGold) continue;
+      if (filter === "yellow" && !op.isGold) continue;
+      op.angle += op.speed;
+      const p3 = rotateTilt(Math.cos(op.angle) * op.radius, 0, Math.sin(op.angle) * op.radius, op.tiltX, op.tiltZ);
+      const p = project(p3.x, p3.y, p3.z, scale);
+      ctx.fillStyle = op.isGold
+        ? `rgba(255,205,85,${op.alpha})`
+        : `rgba(110,212,255,${op.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, op.size * p.persp, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 4. Subtle ambient static atom dust
+  for (const d of dust) {
+    const p = project(d.x, d.y, d.z, scale);
+    const a = 0.22 + 0.18 * Math.sin(t * 1.4 + d.twinkle);
+    ctx.fillStyle = d.isGold ? `rgba(255,204,92,${a})` : `rgba(118,215,255,${a})`;
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, d.size * p.persp, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Project real knowledge atoms
+  projected = nodes3d.map(n => ({ node: n, ...project(n.x, n.y, n.z, scale) }));
+
+  // 6. Semantic / RNA / persona edges
+  for (const e of edges) {
+    const A = projected[e.a], B = projected[e.b];
+    if (!A || !B) continue;
+    if (!matchesFilter(A.node.stage) && !matchesFilter(B.node.stage)) continue;
+    ctx.beginPath();
+    ctx.moveTo(A.sx, A.sy);
+    ctx.lineTo(B.sx, B.sy);
+    const a = Math.min(0.46, 0.08 + e.w * 0.42);
+    ctx.strokeStyle = e.k === "persona"
+      ? `rgba(72,192,255,${a})`
+      : e.k === "harness"
+        ? `rgba(255,192,66,${a})`
+        : `rgba(170,220,255,${a * 0.7})`;
+    ctx.lineWidth = 0.7 + e.w * 0.9;
+    ctx.stroke();
+  }
+
+  // 7. Draw luminous knowledge atoms (sorted back-to-front)
+  const ordered = projected.slice().sort((u, v) => v.rz - u.rz);
+  hovered = null;
+  let bestDist = 14;
+  for (const p of ordered) {
+    const n = p.node;
+    if (!matchesFilter(n.stage)) continue;
+    const baseR = (2.1 + (n.weight || 0.9) * 2.1) * p.persp * (1 + 0.08 * Math.sin(t * 2.4 + n.pulse));
+    const isHot = (selected && selected.id === n.id);
+    const rgb = n.stage === "blue"
+      ? "70,195,255"
+      : n.stage === "quarantine"
+        ? "255,77,109"
+        : n.stage === "frontier"
+          ? "255,212,92"
+          : "255,176,42";
+
+    const halo = ctx.createRadialGradient(p.sx, p.sy, 0.3, p.sx, p.sy, baseR * (isHot ? 5.2 : 3.6));
+    halo.addColorStop(0, `rgba(255,255,255,${isHot ? 1 : 0.92})`);
+    halo.addColorStop(0.28, `rgba(${rgb},0.85)`);
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, baseR * (isHot ? 5.2 : 3.6), 0, Math.PI * 2);
+    ctx.fill();
+
+    if (pointerX >= 0) {
+      const dx = pointerX - p.sx, dy = pointerY - p.sy;
+      const d = Math.hypot(dx, dy);
+      if (d < bestDist) { bestDist = d; hovered = n; }
+    }
+  }
+  canvas.style.cursor = dragging ? "grabbing" : (hovered ? "pointer" : "grab");
+
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+function showAtom(n) {
+  const box = document.getElementById("inspector");
+  if (!n) { box.classList.remove("show"); return; }
+  box.classList.add("show");
+  document.getElementById("iLabel").textContent = n.label || n.id;
+  document.getElementById("iMeta").textContent =
+    (n.stage === "blue" ? "BLUE · PERSONA / VERIFIED"
+      : n.stage === "frontier" ? "YELLOW · FRONTIER QUEUE"
+      : n.stage === "quarantine" ? "QUARANTINE · CONFLICT REVIEW"
+      : "YELLOW · NEW HARNESSING") + ` · corr ${n.corr} · dna ${(n.hash || "").slice(0, 8)}`;
+  document.getElementById("iText").textContent = n.text || "";
+  document.getElementById("iSrc").textContent = n.source || "";
+}
+
+canvas.addEventListener("pointerdown", e => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", e => {
+  pointerX = e.clientX; pointerY = e.clientY;
+  if (!dragging) return;
+  rotY += (e.clientX - lastX) * 0.006;
+  rotX = Math.max(-1.25, Math.min(1.25, rotX + (e.clientY - lastY) * 0.006));
+  lastX = e.clientX; lastY = e.clientY;
+});
+canvas.addEventListener("pointerup", e => {
+  if (Math.hypot(e.clientX - lastX, e.clientY - lastY) < 4) {
+    selected = hovered;
+    showAtom(selected);
+  }
+  dragging = false;
+});
+canvas.addEventListener("pointerleave", () => { pointerX = -999; pointerY = -999; });
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoom = Math.max(0.55, Math.min(2.4, zoom * (e.deltaY > 0 ? 0.92 : 1.09)));
+}, { passive: false });
+
+function setFilter(f, btnId) {
+  filter = f;
+  ["fAll", "fBlue", "fYellow"].forEach(id => document.getElementById(id).classList.remove("active"));
+  document.getElementById(btnId).classList.add("active");
+}
+document.getElementById("fAll").onclick = () => setFilter("all", "fAll");
+document.getElementById("fBlue").onclick = () => setFilter("blue", "fBlue");
+document.getElementById("fYellow").onclick = () => setFilter("yellow", "fYellow");
+document.getElementById("fOrbits").onclick = e => { showOrbits = !showOrbits; e.target.classList.toggle("active", showOrbits); };
+document.getElementById("fSpin").onclick = e => { autoSpin = !autoSpin; e.target.classList.toggle("active", autoSpin); };
+</script>
+</body>
+</html>

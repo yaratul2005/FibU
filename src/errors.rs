@@ -86,6 +86,15 @@ impl ErrorLog {
         id.to_string()
     }
 
+    pub fn kind_count(&self) -> usize {
+        if !Path::new(&self.path).exists() { return 0; }
+        fs::read_to_string(&self.path)
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .count()
+    }
+
     pub fn list(&self) -> String {
         if !Path::new(&self.path).exists() { return "no sustained errors recorded".to_string(); }
         let body = fs::read_to_string(&self.path).unwrap_or_default();

@@ -91,13 +91,14 @@ pub fn trigger(
     if seeded > 0 { lines.push(format!("expansion: {seeded} top data chunk(s) seeded as galaxy planets")); }
     if !skipped.is_empty() { lines.push(format!("expansion: {skipped}")); }
 
-    // Persist universe state after the burst.
+    // Persist universe, galaxy, and updated rule weights after the burst.
     universe.power = granted;
     universe.stage = stage;
     universe.bigbang_count += 1;
     universe.calibration_cycles += 1;
     universe.last_seed = seed_hex.clone();
     universe.save();
+    learn.save();
     galaxy.persist();
 
     // 4. MANIFEST — everything the burst connects to.

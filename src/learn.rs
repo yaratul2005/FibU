@@ -76,7 +76,7 @@ impl RuleEngine {
         Self { rules, observations, path: path.to_string(), obs_path }
     }
 
-    fn save(&self) {
+    pub fn save(&self) {
         let body = self.rules.iter()
             .map(|r| format!("{}|{}|{}|{:.3}|{}", r.id, esc(&r.trigger), esc(&r.response), r.weight, r.hits))
             .collect::<Vec<_>>().join("\n");

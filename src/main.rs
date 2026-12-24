@@ -1,4 +1,6 @@
 mod audio;
+mod auto;
+mod auto_sources;
 mod bigbang;
 mod bm25;
 mod binary;
@@ -128,6 +130,7 @@ fn print_help() {
     println!("  fibu brain                      Brain status (auto-collect, visual, vault, errors)");
     println!("  fibu vault lock|unlock          Seal / open knowledge (FIBU_VAULT_KEY)");
     println!("  fibu void status|run [--cycles N] [root...]  The Endless Void (BlackSID loops)");
+    println!("  fibu auto status|pause|resume|enqueue|analyze|run|export|serve  Zero-key autonomous learning loop & brain");
     println!("  fibu life status|pause|resume|run|evaluate|recall|feedback  Persistent heartbeat and retrieval learning");
     println!("  fibu cosmos sync|seed|explore|serve|export|flag|restore  Knowledge galaxies");
     println!("  fibu space [--once] [--fps N]  Full-screen binary universe");
@@ -431,6 +434,13 @@ fn main() {
     }
     if cmd == "harness" && args.get(2).is_some_and(|s| s == "research") {
         if let Err(error) = research::command(&cfg, &args[3..]) {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+        return;
+    }
+    if cmd == "auto" {
+        if let Err(error) = auto::command(&cfg, &args[2..]) {
             eprintln!("error: {error}");
             std::process::exit(2);
         }
@@ -741,11 +751,12 @@ fn main() {
         "universe" => {
             match args.get(2).map(|s| s.as_str()) {
                 Some("calibrate") => {
-                    let inputs = (ctx.data.chunks.len(), ctx.learn.rules.len(), ctx.galaxy.planet_count(), ctx.mem.entries.len(), ctx.void_state.cycles, 0usize);
+                    let inputs = (ctx.data.chunks.len(), ctx.learn.rules.len(), ctx.galaxy.planet_count(), ctx.mem.entries.len(), ctx.void_state.cycles, ctx.errors.kind_count());
                     let (stage, score, lines) = calibration::calibrate(&mut ctx.learn, &mut ctx.galaxy, inputs);
                     ctx.universe.stage = stage;
                     ctx.universe.calibration_cycles += 1;
                     ctx.universe.save();
+                    ctx.learn.save();
                     ctx.galaxy.persist();
                     for l in lines { println!("{l}"); }
                     println!("calibration complete: score {score}, stage {} - {}", stage.as_str(), ctx.universe.status());
@@ -787,7 +798,7 @@ fn main() {
                         if args[i] == "--power" { if let Some(v) = args.get(i + 1) { requested = v.parse::<f64>().map(|p| if p > 1.0 { p / 100.0 } else { p }).unwrap_or(0.99); } i += 2; }
                         else { i += 1; }
                     }
-                    let inputs = (ctx.data.chunks.len(), ctx.learn.rules.len(), ctx.galaxy.planet_count(), ctx.mem.entries.len(), ctx.void_state.cycles, 0usize);
+                    let inputs = (ctx.data.chunks.len(), ctx.learn.rules.len(), ctx.galaxy.planet_count(), ctx.mem.entries.len(), ctx.void_state.cycles, ctx.errors.kind_count());
                     println!("BIGBANG TRIGGER - bursting at requested {:.0}% power", requested * 100.0);
                     let report = bigbang::trigger(&mut ctx.universe, &mut ctx.learn, &ctx.data, &mut ctx.galaxy, inputs, requested);
                     for l in &report.lines { println!("  {l}"); }
