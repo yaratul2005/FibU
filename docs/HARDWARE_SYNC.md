@@ -64,9 +64,11 @@ Rules of the hand:
 
 1. **Off by default.** `exec` refuses while off and logs P052.
 2. **Program + argv only.** No shell interpolation, ever.
-3. **30-second cap.** Long operations belong in your own terminal (P053).
-4. **Everything is logged.** Starts, failures, and timeouts land in
-   `fibu errors` via the sustain log.
+3. **30-second cap.** The started process is killed. Long operations belong in your own terminal (P053).
+4. **Every run is logged.** Start and end are appended to
+   `fibu-hardware.txt.freehand.log`; nothing runs if that file cannot be
+   written. Arguments are logged as typed, so do not pass secrets.
+   Failures and timeouts also appear in `fibu errors`.
 5. **Your machine, your responsibility.** Free-hand can touch real
    drivers; enable it when you mean it, disable it when done.
 

@@ -154,7 +154,7 @@ Run the test suite:
 cargo test --release
 ```
 
-At the time of writing, the suite contains 49 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, the Endless Void hunger loop with BlackSID counters, error sustain, the vault cipher, the pure binary toolkit, the Nebula Eye vision/GPU/speech frameworks, the Universe coordinator with quantum process, calibration units, and the BigBang trigger, hardware sync with free-hand driver access, and the full galaxy lifecycle.
+At the time of writing, the suite contains over 90 unit tests covering validation, learning, memory decisions, GGUF checks, data search, bit packing, compression, DNA/RNA matching, anti-duplication, the harness registry, the Endless Void hunger loop with BlackSID counters, error sustain, the vault cipher, the pure binary toolkit, the Nebula Eye vision/GPU/speech frameworks, the Universe coordinator with quantum process, calibration units, and the BigBang trigger, hardware sync with free-hand driver access, and the full galaxy lifecycle.
 
 Full algorithmic definitions, datapaths, and the compression spec live in [docs/ALGORITHMS_AND_DATAPATHS.md](docs/ALGORITHMS_AND_DATAPATHS.md).
 

@@ -834,15 +834,19 @@ fn main() {
                         ctx.errors.record("hardware", msg);
                         println!("error: {msg} (enable: fibu hardware freehand enable)");
                     } else {
-                        match hardware::exec_freehand(&argv) {
+                        let log = format!("{}.freehand.log", ctx.cfg.hardware_path);
+                        if let Err(e) = hardware::audit(&log, &format!("start {argv:?}")) {
+                            println!("error: cannot write audit log {log}, not running: {e}");
+                        } else { match hardware::exec_freehand(&argv) {
                             Ok(out) => {
+                                let _ = hardware::audit(&log, &format!("end code={:?} timed_out={}", out.code, out.timed_out));
                                 println!("[freehand] {} -> code {:?}", argv.join(" "), out.code);
                                 if !out.stdout.trim().is_empty() { println!("{}", out.stdout.trim()); }
                                 if !out.stderr.trim().is_empty() { eprintln!("{}", out.stderr.trim()); }
                                 if out.timed_out { ctx.errors.record("hardware", "freehand command timed out"); }
                             }
-                            Err(e) => { let pid = ctx.errors.record("hardware", &e); println!("error [{pid}]: {e}"); }
-                        }
+                            Err(e) => { let _ = hardware::audit(&log, &format!("failed {e}")); let pid = ctx.errors.record("hardware", &e); println!("error [{pid}]: {e}"); }
+                        } }
                     }
                 }
                 _ => {

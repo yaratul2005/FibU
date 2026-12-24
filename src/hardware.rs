@@ -18,10 +18,11 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // ---------- auto-detection ----------
 
@@ -203,26 +204,54 @@ pub struct ExecOutcome { pub code: Option<i32>, pub stdout: String, pub stderr: 
 /// This is the free-hand primitive: powerful, explicit, and logged by
 /// the caller. No shell interpolation — program + argv only.
 pub fn exec_freehand(argv: &[String]) -> Result<ExecOutcome, String> {
+    exec_with_timeout(argv, Duration::from_secs(30))
+}
+
+/// Runs argv and kills the started process if it outlives `limit`.
+/// Processes that it started itself are not tracked.
+fn exec_with_timeout(argv: &[String], limit: Duration) -> Result<ExecOutcome, String> {
     if argv.is_empty() { return Err("no command given".into()); }
     let mut cmd = Command::new(&argv[0]);
     cmd.args(&argv[1..]).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let child = cmd.spawn().map_err(|e| format!("cannot start {}: {e}", argv[0]))?;
+    let mut child = cmd.spawn().map_err(|e| format!("cannot start {}: {e}", argv[0]))?;
+    let out_rx = drain(child.stdout.take());
+    let err_rx = drain(child.stderr.take());
+    let deadline = Instant::now() + limit;
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? { break Some(status); }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    // A grandchild can keep a pipe open, so never wait on output forever.
+    let text = |rx: mpsc::Receiver<Vec<u8>>, max: usize| -> String {
+        let bytes = rx.recv_timeout(Duration::from_secs(1)).unwrap_or_default();
+        String::from_utf8_lossy(&bytes).chars().take(max).collect()
+    };
+    let timed_out = status.is_none();
+    let mut stderr = text(err_rx, 2000);
+    if timed_out { stderr.push_str("timed out, process killed (see problem P053)"); }
+    Ok(ExecOutcome { code: status.and_then(|s| s.code()), stdout: text(out_rx, 4000), stderr, timed_out })
+}
+
+fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> mpsc::Receiver<Vec<u8>> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let mut child = child;
-        let out = child.wait_with_output();
-        let _ = tx.send(out);
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = pipe { let _ = pipe.read_to_end(&mut buf); }
+        let _ = tx.send(buf);
     });
-    match rx.recv_timeout(Duration::from_secs(30)) {
-        Ok(Ok(out)) => Ok(ExecOutcome {
-            code: out.status.code(),
-            stdout: String::from_utf8_lossy(&out.stdout).chars().take(4000).collect(),
-            stderr: String::from_utf8_lossy(&out.stderr).chars().take(2000).collect(),
-            timed_out: false,
-        }),
-        Ok(Err(e)) => Err(e.to_string()),
-        Err(_) => Ok(ExecOutcome { code: None, stdout: String::new(), stderr: "timed out after 30s (process left to OS; see problem P053)".into(), timed_out: true }),
-    }
+    rx
+}
+
+/// Append one line to the free-hand audit log.
+pub fn audit(path: &str, entry: &str) -> std::io::Result<()> {
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let mut file = fs::OpenOptions::new().create(true).append(true).open(path)?;
+    writeln!(file, "{secs}|{}", entry.escape_debug())
 }
 
 // ---------- issue check framework ----------
@@ -266,6 +295,25 @@ mod tests {
         assert!(info.cpu_cores >= 1);
         assert_eq!(info.fingerprint(), info.fingerprint());
         assert!(!capabilities(&info).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn timeout_kills_the_process() {
+        let start = std::time::Instant::now();
+        let out = exec_with_timeout(&["sleep".into(), "10".into()], std::time::Duration::from_millis(100)).unwrap();
+        assert!(out.timed_out);
+        assert!(start.elapsed() < std::time::Duration::from_secs(5));
+    }
+
+    #[test]
+    fn audit_appends_one_line_per_entry() {
+        let p = std::env::temp_dir().join(format!("fibu-audit-test-{}.log", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        let path = p.to_str().unwrap();
+        audit(path, "start a\nb").unwrap();
+        audit(path, "exit 0").unwrap();
+        assert_eq!(std::fs::read_to_string(path).unwrap().lines().count(), 2);
     }
 
     #[test]
