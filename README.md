@@ -53,6 +53,8 @@ The optional [Mind Cortex](docs/MIND_CORTEX.md) collects text, images, video and
 
 The [Terminal Universe](docs/TERMINAL_UNIVERSE.md) displays this knowledge as a full-screen, zoomable binary vortex.
 
+The [Forge](docs/FORGE.md) compiles and tests candidate C/C++ code from a code model and keeps only what passes, with an unattended [Kaggle notebook](notebooks/FibU_Forge_Kaggle.ipynb). FibU verifies and remembers the code; it does not write it.
+
 **FibU is a standalone artificial-life research playground.** One executable. No server. No account. No required network. It runs locally, remembers across sessions, learns explicit rules, stores knowledge in a local data cloud, organizes data as a living galaxy, and can inspect its own state.
 
 > **Created and maintained by [Yaser Ahmmed Ratul](https://yaratul.com)** · Bangladesh · Portfolio: [yaratul.com](https://yaratul.com)
@@ -262,6 +264,7 @@ Full definitions live in [docs/GALAXY_MODEL.md](docs/GALAXY_MODEL.md). The same 
 | `fibu memory` / `fibu forget` | Inspect or clear persistent memory |
 | `fibu run --model <file.gguf>` | Chat with a supported GGUF model |
 | `fibu life status/run/pause/resume` | Inspect and control the persistent heartbeat |
+| `fibu forge status/init/verify/ingest/selftest` | Verify candidate C/C++ code against test oracles and keep what passes |
 
 Useful environment variables: `FIBU_MODEL`, `FIBU_MEMORY`, `FIBU_SELF`, `FIBU_RULES`, `FIBU_DATA`, `FIBU_GALAXY`, `FIBU_HARNESS`, and `FIBU_CLOUD_URL`.
 
