@@ -37,7 +37,7 @@ the lead device has none, so native builds are currently unverified there.
 Run the unit suite first:
 
 ```bash
-cargo test --release        # 17 tests at time of writing; all must pass
+cargo test --release        # 95 tests at the current release: 92 pass, 3 ignored
 ```
 
 Then the smoke checklist (fresh state via temp env files):

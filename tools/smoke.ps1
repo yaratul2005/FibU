@@ -4,8 +4,14 @@ $tmp = Join-Path $env:TEMP ("fibu-smoke-" + (Get-Date -Format "yyyyMMddHHmmss"))
 New-Item -ItemType Directory -Force -Path "$tmp\corpus" | Out-Null
 $env:FIBU_MEMORY="$tmp\mem.txt"; $env:FIBU_SELF="$tmp\self.txt"; $env:FIBU_RULES="$tmp\rules.txt"; $env:FIBU_DATA="$tmp\data.txt"; $env:FIBU_GALAXY="$tmp\galaxy.txt"; $env:FIBU_HARNESS="$tmp\harness.txt"; $env:FIBU_VOID="$tmp\void.txt"; $env:FIBU_ERRORS="$tmp\errors.txt"
 
-cargo test --release | Select-Object -Last 3
-cargo build --release | Select-Object -Last 1
+$rustArgs = @()
+if (-not (Get-Command link.exe -ErrorAction SilentlyContinue)) {
+    $rustArgs = @("+stable-x86_64-pc-windows-gnu")
+}
+& cargo @rustArgs test --release | Select-Object -Last 3
+if ($LASTEXITCODE -ne 0) { throw "cargo test --release failed" }
+& cargo @rustArgs build --release | Select-Object -Last 1
+if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed" }
 $exe = ".\target\release\fibu.exe"
 if (-not (& $exe validate "water is made of hydrogen and oxygen").Contains("ACCEPTED")) { throw "validate failed" }
 if ((& $exe binary decode (& $exe binary encode FibU)) -ne "FibU") { throw "binary failed" }
